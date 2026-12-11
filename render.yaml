@@ -1,0 +1,10 @@
+# Render reads this file to set up the free web service (see README).
+services:
+  - type: web
+    name: home-poker-table
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
