@@ -22,6 +22,13 @@ const count=st=>DEN.reduce((a,[k])=>a+((st&&st[k])||0),0);
 function emptyStack(){return Object.fromEntries(DEN.map(([k])=>[k,0]))}
 function greedy(st,rem){const t={};for(const [k,v] of DEN){const n=Math.min(st[k]||0,Math.floor(rem/v));if(n){st[k]-=n;t[k]=n;rem-=n*v}}return [t,rem]}
 function change(v){let rem=v;const out={};for(const [k,d] of DEN){if(d>=v)continue;const n=Math.floor(rem/d);if(n){out[k]=n;rem-=n*d}}return out}
+// Swap one chip for smaller ones of a chosen colour ("to"). Only swapping down is allowed.
+// If it doesn't divide evenly (25 into 10s) the rest comes as the next smaller chips.
+function swapDown(st,key,to){const v=(DEN.find(d=>d[0]===key)||[])[1],tv=(DEN.find(d=>d[0]===to)||[])[1];
+  if(!v||!tv||tv>=v||!(st[key]>0))return false;st[key]--;st[to]=(st[to]||0)+Math.floor(v/tv);
+  let r=v%tv;for(const [k,d] of DEN){if(d>=tv)continue;const n=Math.floor(r/d);if(n){st[k]=(st[k]||0)+n;r-=n*d}}return true}
+// What one chip swaps into, for the swap buttons: e.g. swapResult('g','r') -> {r:2,w:1}
+function swapResult(key,to){const st={...emptyStack(),[key]:1};swapDown(st,key,to);delete st[key];for(const k in st)if(!st[k])delete st[k];return st}
 function breakChip(st,key){const v=DEN.find(d=>d[0]===key)[1];if(!(st[key]>0)||v===DEN[DEN.length-1][1])return false;st[key]--;const c=change(v);for(const k in c)st[k]=(st[k]||0)+c[k];return true}
 // Pay an amount from a stack using the largest chips first (the house chip rule),
 // breaking a bigger chip into change only when the exact amount can't be made.
@@ -80,7 +87,7 @@ function syncSeats(S,seats,between){
       S.players.push(p);log(S,p.name+' sat down with 1,000 chips.');}
     if(!p)continue;
     if(s.name&&p.name!==String(s.name).slice(0,20))p.name=String(s.name).slice(0,20);
-    if(s.change&&s.change.id!==p.changeDone){p.changeDone=s.change.id;if(breakChip(p.chips,s.change.key))log(S,p.name+' changed a '+CONFIG.chips.find(c=>c.key===s.change.key).name.toLowerCase()+' chip for smaller ones.')}
+    if(s.change&&s.change.id!==p.changeDone){p.changeDone=s.change.id;if(s.change.to?swapDown(p.chips,s.change.key,s.change.to):breakChip(p.chips,s.change.key))log(S,p.name+' changed a '+CONFIG.chips.find(c=>c.key===s.change.key).name.toLowerCase()+' chip for smaller ones.')}
     if(between&&(s.rebuys||0)>p.rebuysDone){while(p.rebuysDone<s.rebuys){p.rebuysDone++;p.buyins++;for(const k in CONFIG.startingStack)p.chips[k]=(p.chips[k]||0)+CONFIG.startingStack[k]}
       log(S,p.name+' bought in again (now '+p.buyins+' buy-ins).')}
   }
@@ -176,7 +183,7 @@ function endStage(S,D){
 function winAll(S,w){const pot=S.players.reduce((a,p)=>a+p.total,0);
   w.chips=addTo(w.chips,pot);for(const p of S.players)p.bet=0;
   S.results=[{id:w.id,won:pot,hand:null}];S.stage='done';S.toAct=null;S.queue=[];S.currentBet=0;
-  log(S,w.name+' wins '+pot+' (everyone else folded).')}
+  log(S,w.name+' won '+pot+' (everyone else folded).')}
 function buildPots(players){
   const c=players.map(p=>({id:p.id,amt:p.total,live:inHand(p)}));const pots=[];
   while(c.some(x=>x.amt>0)){
@@ -203,11 +210,13 @@ function showdown(S,D){
   S.results=[];
   for(const id in won){const p=P(S,id);p.chips=addTo(p.chips,won[id]);const net=won[id]-p.total;
     const rival=live.filter(q=>q.id!==id&&q.handCat===p.handCat).sort((a,b)=>best7([...D.hole[b.id],...S.board]).score-best7([...D.hole[a.id],...S.board]).score)[0];
-    S.results.push({id,won:won[id],hand:p.hand,five:p.five,beat:rival?rival.name+"'s "+rival.hand+' ['+rival.five+']':null});if(net>0||won[id]>0)log(S,p.name+' wins '+won[id]+' with '+p.hand+' ['+p.five+']'+(rival?' (beat '+rival.name+"'s "+rival.hand+' ['+rival.five+'])':'')+'.')}
+    S.results.push({id,won:won[id],hand:p.hand,handName:p.handName,five:p.five,beat:rival?rival.name+"'s "+rival.hand+' ['+rival.five+']':null});if(won[id]>0)log(S,p.name+' won '+won[id]+' with '+withArticle(p.handName)+'.')}
   S.stage='showdown';S.toAct=null;S.queue=[];
 }
+// "Flush" -> "a flush", "Two pair" -> "two pair": for short win messages.
+function withArticle(name){const n=String(name||'').toLowerCase();return /^(two pair|three|four|high card)/.test(n)||!n?n:'a '+n}
 function cancelHand(S){for(const p of S.players){if(S.startStacks&&S.startStacks[p.id])p.chips={...S.startStacks[p.id]};p.bet=0;p.total=0;p.status='out';p.shown=null;p.enc=null;p.hand=null}
   S.stage='idle';S.board=[];S.queue=[];S.toAct=null;S.results=[];S.currentBet=0;S.step++;log(S,'Hand '+S.handNo+' was cancelled and all bets returned.')}
 
 // Lets the server load this same file (the browser just uses the globals above).
-if(typeof module!=='undefined')module.exports={CONFIG,RANKS,HANDS,DEN,BETTING,val,count,emptyStack,greedy,change,breakChip,payFrom,addTo,subStack,applySwapRule,newDeck,score5,best7,describe,P,inHand,canAct,orderAfter,log,newTable,syncSeats,eligible,addAIs,removeAIs,aiDecide,startHand,put,act,advance,endStage,winAll,buildPots,showdown,cancelHand};
+if(typeof module!=='undefined')module.exports={swapDown,swapResult,withArticle,CONFIG,RANKS,HANDS,DEN,BETTING,val,count,emptyStack,greedy,change,breakChip,payFrom,addTo,subStack,applySwapRule,newDeck,score5,best7,describe,P,inHand,canAct,orderAfter,log,newTable,syncSeats,eligible,addAIs,removeAIs,aiDecide,startHand,put,act,advance,endStage,winAll,buildPots,showdown,cancelHand};

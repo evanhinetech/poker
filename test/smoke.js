@@ -3,7 +3,7 @@
 const { spawn } = require('child_process');
 const WebSocket = require('ws');
 const PORT = 3999;
-const srv = spawn(process.execPath, [__dirname + '/../server.js'], { env: { ...process.env, PORT }, stdio: 'inherit' });
+const srv = spawn(process.execPath, [__dirname + '/../server.js'], { env: { ...process.env, PORT, DEAL_SECONDS: 2 }, stdio: 'inherit' });
 const fail = m => { console.error('FAIL:', m); srv.kill(); process.exit(1); };
 setTimeout(() => fail('timed out'), 170000);
 
@@ -47,5 +47,14 @@ function client(name) {
     if (total !== 5000 + 1000 * evan.S.players.reduce((a, p) => a + p.buyins - 1, 0)) fail('chips not conserved: ' + total);
     console.log('hand', h, 'ok:', evan.S.log[evan.S.log.length - 1]);
   }
+  // the next hand should be dealt by itself (DEAL_SECONDS is 2 in this test)
+  { const t0 = Date.now(); while (evan.S.handNo < 4) { if (Date.now() - t0 > 6000) fail('next hand was not dealt automatically'); await new Promise(r => setTimeout(r, 200)); } console.log('auto-deal ok'); }
+  // swapping one chip down: a black 100 into two blue 50s
+  { const me = () => sam.S.players.find(p => p.id === sam.me).chips; const before = { ...me() };
+    sam.ws.send(JSON.stringify({ type: 'change', key: 'k', to: 'b' })); await new Promise(r => setTimeout(r, 300));
+    const after = me(); if (after.k !== before.k - 1 || after.b !== before.b + 2) fail('swap did not work ' + JSON.stringify([before, after]));
+    sam.ws.send(JSON.stringify({ type: 'change', key: 'w', to: 'k' })); await new Promise(r => setTimeout(r, 300));
+    if (JSON.stringify(me()) !== JSON.stringify(after)) fail('swapping up should not be allowed');
+    console.log('swap ok'); }
   console.log('PASS'); srv.kill(); process.exit(0);
 })();
