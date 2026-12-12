@@ -1,0 +1,13 @@
+{
+  "name": "home-poker-table",
+  "version": "1.0.0",
+  "description": "Texas Hold'em with house rules for friends: open a link, enter your name, play.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/smoke.js"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": { "ws": "^8.18.0" },
+  "license": "MIT"
+}
