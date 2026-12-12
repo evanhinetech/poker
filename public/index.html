@@ -277,6 +277,7 @@ $('rules').innerHTML=[
   'Chips: '+CONFIG.chips.map(c=>c.name+' '+fmt(c.value)).join(', ')+'.',
   'Blinds go up in levels: '+CONFIG.blinds.map(b=>b.map(fmt).join('/')).join(', ')+'. The dealer (whoever started the table) picks the level.',
   'Before the flop you must match the big blind to see the flop (call or fold; no raising, except going all-in).',
+  CONFIG.decks>1?'Each hand uses '+CONFIG.decks+' decks shuffled together ('+CONFIG.decks*52+' cards), so there can be several of the same card. Five of a kind beats a straight flush.':'',
   'Folding shows your cards to the whole table.',
   'One betting round per stage (flop, turn, river): the first bet sets the price, then everyone else calls or folds once. No re-raises, except an all-in.',
   'Chip rule: if your bet could be made with a bigger chip you hold, the table swaps it for you. If you only have big chips, use ⇄ swap to change one for smaller chips (one step down, e.g. 2,500 into 1,000s, never up), or press Call and the table makes change.',
@@ -284,7 +285,7 @@ $('rules').innerHTML=[
   'All-in: everyone else must call or fold, then all remaining cards are dealt face up and the all-in player shows first.',
   'Turn timer: you have '+TURN_SECONDS+' seconds to act. If it runs out you automatically check (if it\'s free) or fold.',
   'Buy-in: £100,000 = 100,000 chips, the same for everyone. You can only buy in again after you have lost all your chips. Play money only.'
-].map(t=>'<li>'+esc(t)+'</li>').join('');
+].filter(Boolean).map(t=>'<li>'+esc(t)+'</li>').join('');
 
 const tgl=c=>document.body.classList.toggle(c);
 $('rulesbtn').onclick=()=>document.body.classList.add('rules');$('rulesclose').onclick=()=>document.body.classList.remove('rules');

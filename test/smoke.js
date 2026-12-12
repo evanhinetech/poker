@@ -3,6 +3,11 @@
 const { spawn } = require('child_process');
 const WebSocket = require('ws');
 const PORT = 3999;
+// two decks shuffled together: 104 cards, 8 of each rank, five of a kind beats a straight flush
+{ const E = require('../public/engine.js'), d = E.newDeck(Math.random);
+  if (d.length !== 104 || d.filter(c => c[0] === 'K').length !== 8) { console.error('FAIL: expected two decks'); process.exit(1); }
+  const a = E.best7('Ks Kh Kd Kc Ks 2c 3d'.split(' ')), b = E.best7('9s 8s 7s 6s 5s 2c 3d'.split(' '));
+  if (a.name !== 'Five of a kind' || a.score <= b.score) { console.error('FAIL: five of a kind ranking'); process.exit(1); } }
 const srv = spawn(process.execPath, [__dirname + '/../server.js'], { env: { ...process.env, PORT, DEAL_SECONDS: 2 }, stdio: 'inherit' });
 const fail = m => { console.error('FAIL:', m); srv.kill(); process.exit(1); };
 setTimeout(() => fail('timed out'), 170000);

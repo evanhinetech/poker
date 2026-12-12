@@ -12,6 +12,7 @@ const CONFIG = {
   buyInChips: 100000, buyInPounds: 100000, // £100,000 buy-in = 100,000 chips (1 chip = £1)
   startingStack: {k:5, b:4, g:6, r:10, w:10}, // = 100,000
   maxSeats: 9,
+  decks: 2, // how many 52-card decks are shuffled together each hand (2 = up to 8 of the same rank)
 };
 // Smallest chip value: every bet is a multiple of this.
 const UNIT=Math.min(...CONFIG.chips.map(c=>c.value));
@@ -19,7 +20,7 @@ const UNIT=Math.min(...CONFIG.chips.map(c=>c.value));
 const fmt=n=>Number(n).toLocaleString('en-GB');
 const fmtShort=n=>n>=1e6?+(n/1e6).toFixed(2)+'M':n>=1e3?+(n/1e3).toFixed(1)+'k':String(n);
 const RANKS='23456789TJQKA';
-const HANDS=['High card','Pair','Two pair','Three of a kind','Straight','Flush','Full house','Four of a kind','Straight flush'];
+const HANDS=['High card','Pair','Two pair','Three of a kind','Straight','Flush','Full house','Four of a kind','Straight flush','Five of a kind'];
 const DEN=CONFIG.chips.map(c=>[c.key,c.value]);
 const BETTING=['preflop','flop','turn','river'];
 const val=st=>DEN.reduce((a,[k,v])=>a+((st&&st[k])||0)*v,0);
@@ -51,7 +52,7 @@ function subStack(a,b){const st={...emptyStack(),...a};for(const k in b){st[k]-=
 // fewer, bigger chips from the stack, use those instead.
 function applySwapRule(stack,pile){const amt=val(pile);const [t,r]=greedy({...stack},amt);return (r===0&&count(t)<count(pile))?t:pile}
 
-function newDeck(rand){const d=[];for(const r of RANKS)for(const s of 'shdc')d.push(r+s);for(let i=d.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[d[i],d[j]]=[d[j],d[i]]}return d}
+function newDeck(rand){const d=[];for(let n=0;n<(CONFIG.decks||1);n++)for(const r of RANKS)for(const s of 'shdc')d.push(r+s);for(let i=d.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[d[i],d[j]]=[d[j],d[i]]}return d}
 function score5(cs){
   const rs=cs.map(c=>RANKS.indexOf(c[0])).sort((a,b)=>b-a);
   const flush=cs.every(c=>c[1]===cs[0][1]);
@@ -60,7 +61,8 @@ function score5(cs){
   const u=[...new Set(rs)];let sh=-1;
   if(u.length===5){if(u[0]-u[4]===4)sh=u[0];else if(u.join()==='12,3,2,1,0')sh=3}
   let cat,tb;
-  if(sh>=0&&flush){cat=8;tb=[sh]}else if(gs[0][0]===4){cat=7;tb=gs.map(g=>g[1])}
+  if(gs[0][0]===5){cat=9;tb=[gs[0][1]]} // only possible with more than one deck
+  else if(sh>=0&&flush){cat=8;tb=[sh]}else if(gs[0][0]===4){cat=7;tb=gs.map(g=>g[1])}
   else if(gs[0][0]===3&&gs[1][0]===2){cat=6;tb=gs.map(g=>g[1])}else if(flush){cat=5;tb=rs}
   else if(sh>=0){cat=4;tb=[sh]}else if(gs[0][0]===3){cat=3;tb=gs.map(g=>g[1])}
   else if(gs[0][0]===2&&gs[1][0]===2){cat=2;tb=gs.map(g=>g[1])}else if(gs[0][0]===2){cat=1;tb=gs.map(g=>g[1])}
@@ -75,7 +77,7 @@ function showFive(b){const SU={s:'♠',h:'♥',d:'♦',c:'♣'};return [...b.car
 function describe(b){const R_=i=>'23456789TJQKA'[i].replace('T','10'),t=b.tb,k=i=>' with '+R_(t[i])+' kicker';
   switch(b.cat){case 0:return R_(t[0])+' high';case 1:return 'Pair of '+R_(t[0])+'s, kickers '+[1,2,3].map(i=>R_(t[i])).join(' ');case 2:return 'Two pair, '+R_(t[0])+'s and '+R_(t[1])+'s'+k(2);
   case 3:return 'Three '+R_(t[0])+'s'+k(1);case 4:return 'Straight, '+R_(t[0])+' high';case 5:return 'Flush, '+R_(t[0])+' high';
-  case 6:return 'Full house, '+R_(t[0])+'s over '+R_(t[1])+'s';case 7:return 'Four '+R_(t[0])+'s'+k(1);default:return 'Straight flush, '+R_(t[0])+' high'}}
+  case 6:return 'Full house, '+R_(t[0])+'s over '+R_(t[1])+'s';case 7:return 'Four '+R_(t[0])+'s'+k(1);case 8:return 'Straight flush, '+R_(t[0])+' high';default:return 'Five '+R_(t[0])+'s'}}
 
 const P=(S,id)=>S.players.find(p=>p.id===id);
 const inHand=p=>p.status==='active'||p.status==='allin';
@@ -112,8 +114,8 @@ function aiDecide(S,D,p){
   const rk=c=>RANKS.indexOf(c[0]);let st;
   if(S.board.length===0){const a=Math.max(rk(h[0]),rk(h[1])),b=Math.min(rk(h[0]),rk(h[1]));
     st=a===b?.55+a/12*.4:(a+b)/24*.55+(h[0][1]===h[1][1]?.08:0)+(a-b<=2?.05:0)}
-  else{const cat=['High card','Pair','Two pair','Three of a kind','Straight','Flush','Full house','Four of a kind','Straight flush'].indexOf(best7([...h,...S.board]).name);
-    st=[.2,.5,.7,.8,.88,.9,.95,.98,1][cat]}
+  else{const cat=['High card','Pair','Two pair','Three of a kind','Straight','Flush','Full house','Four of a kind','Straight flush','Five of a kind'].indexOf(best7([...h,...S.board]).name);
+    st=[.2,.5,.7,.8,.88,.9,.95,.98,1,1][cat]}
   st+=(r-.5)*.25;
   if(need>0){
     if(need>=have)return st>.5?{type:'put',amount:have}:{type:'fold'};
@@ -220,7 +222,7 @@ function showdown(S,D){
   S.stage='showdown';S.toAct=null;S.queue=[];
 }
 // "Flush" -> "a flush", "Two pair" -> "two pair": for short win messages.
-function withArticle(name){const n=String(name||'').toLowerCase();return /^(two pair|three|four|high card)/.test(n)||!n?n:'a '+n}
+function withArticle(name){const n=String(name||'').toLowerCase();return /^(two pair|three|four|five|high card)/.test(n)||!n?n:'a '+n}
 function cancelHand(S){for(const p of S.players){if(S.startStacks&&S.startStacks[p.id])p.chips={...S.startStacks[p.id]};p.bet=0;p.total=0;p.status='out';p.shown=null;p.enc=null;p.hand=null}
   S.stage='idle';S.board=[];S.queue=[];S.toAct=null;S.results=[];S.currentBet=0;S.step++;log(S,'Hand '+S.handNo+' was cancelled and all bets returned.')}
 
