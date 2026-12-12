@@ -11,7 +11,7 @@ Texas Hold'em for friends, with our house rules. Open the link, type a name, sit
 
 Every time a change is merged into `main`, Render updates the site by itself.
 
-**Free plan catch:** after 15 minutes with nobody playing, the server goes to sleep. The next person to open the link waits up to a minute while it wakes up. Tables are kept in memory, so they also reset when it sleeps or updates (chips go back to 1,000 each).
+**Free plan catch:** after 15 minutes with nobody playing, the server goes to sleep. The next person to open the link waits up to a minute while it wakes up. Tables are kept in memory, so they also reset when it sleeps or updates (everyone goes back to 100,000).
 
 ## Playing
 
@@ -26,7 +26,7 @@ The game runs on the server, so it keeps going if the dealer closes their tab. I
 
 | What | Where |
 |---|---|
-| Chip colours and values, blinds, buy-in, starting stack | `CONFIG` at the top of `public/engine.js` |
+| Chip colours and values, blinds, buy-in, starting stack (everyone starts with £100,000) | `CONFIG` at the top of `public/engine.js` |
 | Betting rules, hand ranking, computer players | `public/engine.js` |
 | Table colours | `--felt`, `--rail`, `--brass` near the top of `public/index.html` |
 | Turn timer (10 s) | `TURN_SECONDS` in both `server.js` and `public/index.html` |

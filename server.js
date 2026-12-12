@@ -150,8 +150,9 @@ function handle(ws, m) {
       if (!E.act(S, r.D, me, a)) toast(ws, "That move isn't allowed right now.");
       break;
     }
-    case 'change': // swap one chip for smaller ones (m.to = which smaller chip)
-      if (seat && E.DEN.some(d => d[0] === m.key) && (!m.to || E.DEN.some(d => d[0] === m.to))) seat.change = { id: rid(6), key: m.key, to: m.to || null };
+    case 'change': // swap one chip for smaller ones (always the next smaller chip)
+      { const i = E.DEN.findIndex(d => d[0] === m.key); // only one step down: the next smaller chip
+        if (seat && i >= 0 && i < E.DEN.length - 1) seat.change = { id: rid(6), key: m.key, to: E.DEN[i + 1][0] }; }
       break;
     case 'rebuy': if (seat) seat.rebuys = (seat.rebuys || 0) + 1; break;
     case 'leave': if (seat) seat.leave = true; break;
@@ -167,7 +168,7 @@ function handle(ws, m) {
         if (err) { toast(ws, err); break; }
       } else if (m.type === 'level') {
         const lv = +m.level; if (!E.CONFIG.blinds[lv]) return;
-        S.level = lv; E.log(S, 'Blinds set to ' + E.CONFIG.blinds[lv].join('/') + ' from next hand.');
+        S.level = lv; E.log(S, 'Blinds set to ' + E.CONFIG.blinds[lv].map(E.fmt).join('/') + ' from next hand.');
       } else if (m.type === 'addai') { if (!mid) E.addAIs(S, 3); }
       else if (m.type === 'noai') { if (!mid) E.removeAIs(S); }
       else if (m.type === 'foldfor') { if (mid && S.toAct && r.D) E.act(S, r.D, S.toAct, { type: 'fold' }); }

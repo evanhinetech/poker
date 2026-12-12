@@ -2,17 +2,22 @@
    Easy places to change things are in CONFIG: chip colours and values, blinds, buy-in. */
 const CONFIG = {
   chips: [ // biggest first
-    {key:'k', name:'Black', value:100, color:'#1c1c1e', edge:'#e9e4d8'},
-    {key:'b', name:'Blue',  value:50,  color:'#1f5fbf', edge:'#ffffff'},
-    {key:'g', name:'Green', value:25,  color:'#1e8a4c', edge:'#ffffff'},
-    {key:'r', name:'Red',   value:10,  color:'#c62a2a', edge:'#ffffff'},
-    {key:'w', name:'White', value:5,   color:'#ffffff', edge:'#8a8f98'},
+    {key:'k', name:'Black', value:10000, color:'#1c1c1e', edge:'#e9e4d8'},
+    {key:'b', name:'Blue',  value:5000,  color:'#1f5fbf', edge:'#ffffff'},
+    {key:'g', name:'Green', value:2500,  color:'#1e8a4c', edge:'#ffffff'},
+    {key:'r', name:'Red',   value:1000,  color:'#c62a2a', edge:'#ffffff'},
+    {key:'w', name:'White', value:500,   color:'#ffffff', edge:'#8a8f98'},
   ],
-  blinds: [[5,10],[10,20],[25,50],[50,100]],
-  buyInChips: 1000, buyInPounds: 5,
-  startingStack: {k:5, b:4, g:6, r:10, w:10}, // = 1000
+  blinds: [[500,1000],[1000,2000],[2500,5000],[5000,10000]],
+  buyInChips: 100000, buyInPounds: 100000, // £100,000 buy-in = 100,000 chips (1 chip = £1)
+  startingStack: {k:5, b:4, g:6, r:10, w:10}, // = 100,000
   maxSeats: 9,
 };
+// Smallest chip value: every bet is a multiple of this.
+const UNIT=Math.min(...CONFIG.chips.map(c=>c.value));
+// Numbers for people: 1,250,000 (full) or 100k / 1.5M (short, for chip labels).
+const fmt=n=>Number(n).toLocaleString('en-GB');
+const fmtShort=n=>n>=1e6?+(n/1e6).toFixed(2)+'M':n>=1e3?+(n/1e3).toFixed(1)+'k':String(n);
 const RANKS='23456789TJQKA';
 const HANDS=['High card','Pair','Two pair','Three of a kind','Straight','Flush','Full house','Four of a kind','Straight flush'];
 const DEN=CONFIG.chips.map(c=>[c.key,c.value]);
@@ -84,7 +89,7 @@ function syncSeats(S,seats,between){
   for(const id in seats){const s=seats[id];let p=P(S,id);
     if(!p&&!s.leave&&S.players.length<CONFIG.maxSeats){
       p={id,name:String(s.name||'Player').slice(0,20),chips:{...CONFIG.startingStack},buyins:1,rebuysDone:s.rebuys||0,changeDone:s.change?s.change.id:null,status:'out',bet:0,total:0,shown:null,hand:null,enc:null};
-      S.players.push(p);log(S,p.name+' sat down with 1,000 chips.');}
+      S.players.push(p);log(S,p.name+' sat down with '+fmt(val(p.chips))+' chips.');}
     if(!p)continue;
     if(s.name&&p.name!==String(s.name).slice(0,20))p.name=String(s.name).slice(0,20);
     if(s.change&&s.change.id!==p.changeDone){p.changeDone=s.change.id;if(s.change.to?swapDown(p.chips,s.change.key,s.change.to):breakChip(p.chips,s.change.key))log(S,p.name+' changed a '+CONFIG.chips.find(c=>c.key===s.change.key).name.toLowerCase()+' chip for smaller ones.')}
@@ -93,7 +98,7 @@ function syncSeats(S,seats,between){
   }
   if(between){for(const p of S.players)if(p.ai&&val(p.chips)===0){p.chips={...CONFIG.startingStack};p.buyins++;log(S,p.name+' rebought.')}
   S.players=S.players.filter(p=>{const s=seats[p.id];if(p.ai||(s&&!s.leave))return true;
-    S.left=[...(S.left||[]),{name:p.name,buyins:p.buyins,chips:val(p.chips)}];log(S,p.name+' left the table with '+val(p.chips)+' chips.');return false})}
+    S.left=[...(S.left||[]),{name:p.name,buyins:p.buyins,chips:val(p.chips)}];log(S,p.name+' left the table with '+fmt(val(p.chips))+' chips.');return false})}
 }
 function eligible(p){return val(p.chips)>0}
 const AI_NAMES=['Ace Bot','Lucky Bot','Bluff Bot'];
@@ -131,7 +136,7 @@ function startHand(S,rand){
   const deck=newDeck(rand),hole={};let i=0;
   for(const id of ord)hole[id]=[deck[i++],deck[i++]];
   const D={hand:S.handNo,deck,ptr:i,hole};
-  log(S,'Hand '+S.handNo+': blinds '+S.blinds[0]+'/'+S.blinds[1]+'.');
+  log(S,'Hand '+S.handNo+': blinds '+fmt(S.blinds[0])+'/'+fmt(S.blinds[1])+'.');
   put(S,sb,S.blinds[0]);put(S,bb,S.blinds[1]);for(const id of S.allinOrder)log(S,P(S,id).name+' is all-in on the blind.');
   S.currentBet=Math.max(...S.players.map(p=>p.bet));S.betMade=true;S.stage='preflop';
   S.queue=orderAfter(S,bb,canAct);
@@ -153,10 +158,10 @@ function act(S,D,id,a){
   if(a.type==='fold'){p.status='folded';p.shown=D.hole[id];log(S,p.name+' folds and shows '+p.shown.join(' ')+'.')}
   else if(a.type==='check'){if(need!==0)return false;log(S,p.name+' checks.')}
   else if(a.type==='put'){const amt=Math.round(+a.amount||0);
-    if(amt<=0||amt%5||amt>have)return false;
-    if(amt===have){put(S,id,amt,a.pile);log(S,p.name+' goes all-in for '+amt+'.');if(p.bet>S.currentBet){S.currentBet=p.bet;S.betMade=true;raised=true}}
-    else if(need>0&&amt===need){put(S,id,amt,a.pile);log(S,p.name+' calls '+amt+'.')}
-    else if(need===0&&!S.betMade&&amt>=bb){put(S,id,amt,a.pile);S.currentBet=p.bet;S.betMade=true;raised=true;log(S,p.name+' bets '+amt+'.')}
+    if(amt<=0||amt%UNIT||amt>have)return false;
+    if(amt===have){put(S,id,amt,a.pile);log(S,p.name+' goes all-in for '+fmt(amt)+'.');if(p.bet>S.currentBet){S.currentBet=p.bet;S.betMade=true;raised=true}}
+    else if(need>0&&amt===need){put(S,id,amt,a.pile);log(S,p.name+' calls '+fmt(amt)+'.')}
+    else if(need===0&&!S.betMade&&amt>=bb){put(S,id,amt,a.pile);S.currentBet=p.bet;S.betMade=true;raised=true;log(S,p.name+' bets '+fmt(amt)+'.')}
     else return false;
   } else return false;
   S.queue=raised?orderAfter(S,id,q=>canAct(q)&&q.bet<S.currentBet):S.queue.filter(q=>q!==id);
@@ -183,7 +188,7 @@ function endStage(S,D){
 function winAll(S,w){const pot=S.players.reduce((a,p)=>a+p.total,0);
   w.chips=addTo(w.chips,pot);for(const p of S.players)p.bet=0;
   S.results=[{id:w.id,won:pot,hand:null}];S.stage='done';S.toAct=null;S.queue=[];S.currentBet=0;
-  log(S,w.name+' won '+pot+' (everyone else folded).')}
+  log(S,w.name+' won '+fmt(pot)+' (everyone else folded).')}
 function buildPots(players){
   const c=players.map(p=>({id:p.id,amt:p.total,live:inHand(p)}));const pots=[];
   while(c.some(x=>x.amt>0)){
@@ -204,13 +209,13 @@ function showdown(S,D){
   for(const pot of buildPots(S.players)){
     const sc=pot.elig.map(id=>({id,s:best7([...D.hole[id],...S.board]).score}));
     const top=Math.max(...sc.map(x=>x.s));const ws=order.filter(id=>sc.some(x=>x.id===id&&x.s===top));
-    const share=Math.floor(pot.amount/ws.length/5)*5;let extra=pot.amount-share*ws.length;
-    for(const id of ws){let g=share;if(extra>0){const e=Math.min(5,extra);g+=e;extra-=e}won[id]=(won[id]||0)+g}
+    const share=Math.floor(pot.amount/ws.length/UNIT)*UNIT;let extra=pot.amount-share*ws.length;
+    for(const id of ws){let g=share;if(extra>0){const e=Math.min(UNIT,extra);g+=e;extra-=e}won[id]=(won[id]||0)+g}
   }
   S.results=[];
   for(const id in won){const p=P(S,id);p.chips=addTo(p.chips,won[id]);const net=won[id]-p.total;
     const rival=live.filter(q=>q.id!==id&&q.handCat===p.handCat).sort((a,b)=>best7([...D.hole[b.id],...S.board]).score-best7([...D.hole[a.id],...S.board]).score)[0];
-    S.results.push({id,won:won[id],hand:p.hand,handName:p.handName,five:p.five,beat:rival?rival.name+"'s "+rival.hand+' ['+rival.five+']':null});if(won[id]>0)log(S,p.name+' won '+won[id]+' with '+withArticle(p.handName)+'.')}
+    S.results.push({id,won:won[id],hand:p.hand,handName:p.handName,five:p.five,beat:rival?rival.name+"'s "+rival.hand+' ['+rival.five+']':null});if(won[id]>0)log(S,p.name+' won '+fmt(won[id])+' with '+withArticle(p.handName)+'.')}
   S.stage='showdown';S.toAct=null;S.queue=[];
 }
 // "Flush" -> "a flush", "Two pair" -> "two pair": for short win messages.
@@ -219,4 +224,4 @@ function cancelHand(S){for(const p of S.players){if(S.startStacks&&S.startStacks
   S.stage='idle';S.board=[];S.queue=[];S.toAct=null;S.results=[];S.currentBet=0;S.step++;log(S,'Hand '+S.handNo+' was cancelled and all bets returned.')}
 
 // Lets the server load this same file (the browser just uses the globals above).
-if(typeof module!=='undefined')module.exports={swapDown,swapResult,withArticle,CONFIG,RANKS,HANDS,DEN,BETTING,val,count,emptyStack,greedy,change,breakChip,payFrom,addTo,subStack,applySwapRule,newDeck,score5,best7,describe,P,inHand,canAct,orderAfter,log,newTable,syncSeats,eligible,addAIs,removeAIs,aiDecide,startHand,put,act,advance,endStage,winAll,buildPots,showdown,cancelHand};
+if(typeof module!=='undefined')module.exports={UNIT,fmt,fmtShort,swapDown,swapResult,withArticle,CONFIG,RANKS,HANDS,DEN,BETTING,val,count,emptyStack,greedy,change,breakChip,payFrom,addTo,subStack,applySwapRule,newDeck,score5,best7,describe,P,inHand,canAct,orderAfter,log,newTable,syncSeats,eligible,addAIs,removeAIs,aiDecide,startHand,put,act,advance,endStage,winAll,buildPots,showdown,cancelHand};

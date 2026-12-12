@@ -43,15 +43,15 @@ function client(name) {
     if (sam.mine.cards.join() === evan.mine.cards.join()) fail('same cards');
     const t0 = Date.now();
     while (!evan.seen.includes(h)) { if (Date.now() - t0 > 45000) fail('hand ' + h + ' did not finish ' + JSON.stringify({stage:evan.S.stage,toAct:evan.S.toAct,me:evan.me,sam:sam.me,log:evan.S.log.slice(-6)})); await new Promise(r => setTimeout(r, 200)); }
-    const total = evan.S.players.reduce((a, p) => a + Object.entries(p.chips).reduce((x, [k, n]) => x + n * { k: 100, b: 50, g: 25, r: 10, w: 5 }[k], 0), 0);
-    if (total !== 5000 + 1000 * evan.S.players.reduce((a, p) => a + p.buyins - 1, 0)) fail('chips not conserved: ' + total);
+    const total = evan.S.players.reduce((a, p) => a + Object.entries(p.chips).reduce((x, [k, n]) => x + n * { k: 10000, b: 5000, g: 2500, r: 1000, w: 500 }[k], 0), 0);
+    if (total !== 500000 + 100000 * evan.S.players.reduce((a, p) => a + p.buyins - 1, 0)) fail('chips not conserved: ' + total);
     console.log('hand', h, 'ok:', evan.S.log[evan.S.log.length - 1]);
   }
   // the next hand should be dealt by itself (DEAL_SECONDS is 2 in this test)
   { const t0 = Date.now(); while (evan.S.handNo < 4) { if (Date.now() - t0 > 6000) fail('next hand was not dealt automatically'); await new Promise(r => setTimeout(r, 200)); } console.log('auto-deal ok'); }
   // swapping one chip down: a black 100 into two blue 50s
   { const me = () => sam.S.players.find(p => p.id === sam.me).chips; const before = { ...me() };
-    sam.ws.send(JSON.stringify({ type: 'change', key: 'k', to: 'b' })); await new Promise(r => setTimeout(r, 300));
+    sam.ws.send(JSON.stringify({ type: 'change', key: 'k', to: 'w' })); await new Promise(r => setTimeout(r, 300)); // asked for white, but only the next size down (blue) is allowed
     const after = me(); if (after.k !== before.k - 1 || after.b !== before.b + 2) fail('swap did not work ' + JSON.stringify([before, after]));
     sam.ws.send(JSON.stringify({ type: 'change', key: 'w', to: 'k' })); await new Promise(r => setTimeout(r, 300));
     if (JSON.stringify(me()) !== JSON.stringify(after)) fail('swapping up should not be allowed');

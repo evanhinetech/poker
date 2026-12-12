@@ -111,7 +111,7 @@ header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;justify-con
 .swapmenu{position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);z-index:30;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;box-shadow:0 8px 24px #0005;display:flex;flex-direction:column;gap:6px;min-width:150px}
 .swapmenu p{margin:0;font-size:12px;color:var(--muted);text-align:center;white-space:nowrap}
 .swapmenu button{min-height:36px;font-size:13px;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;padding:0 10px}
-.chg.on{background:var(--brass);color:#2a1d05}
+.chg{white-space:nowrap}.tray{flex-wrap:nowrap}
 .hint{grid-column:1/-1;color:var(--muted);font-size:14px;margin:0}
 .join{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px}
@@ -187,11 +187,10 @@ body.rules .modal{display:flex}
   .tablebox{margin:20px 0 16px}
   .mine{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"hand bet" "tray act";gap:6px 10px;padding:8px}
   .mine .hand{grid-area:hand}.mine .betarea{grid-area:bet}.mine .tray{grid-area:tray}.mine .actions{grid-area:act}
-  .chg .t{display:none}
   .hand{gap:4px}
   .tray{gap:2px;justify-content:space-between;flex-wrap:nowrap;align-self:end}
   .chipcol{padding:2px}.chipcol small{font-size:11px}.chipcol .pile .chip{width:calc(var(--cw)*.82);height:calc(var(--cw)*.82);margin-top:calc(var(--cw)*-.66)}
-  .chg{font-size:10px;padding:0 3px}
+  .chg{font-size:11px;padding:0 4px}
   .betarea{flex-direction:row;flex-wrap:wrap;justify-content:flex-end;min-width:0;gap:6px}.betpile{max-width:120px;min-height:0}
   .actions{grid-template-columns:minmax(0,1fr);gap:5px;width:112px}.actions button{padding:0 6px;font-size:13.5px;min-height:38px;line-height:1.1}
   .tray{position:relative}.chipwrap{position:static}.swapmenu{left:0;transform:none}
@@ -236,7 +235,7 @@ body.rules .modal{display:flex}
       <section class="panel" id="ledgerbox">
         <h2>Ledger</h2>
         <div id="ledger"><p class="note">No one is seated yet.</p></div>
-        <p class="note">Play money only: £5 buys 1,000 chips.</p>
+        <p class="note">Play money only: the buy-in is £100,000 (100,000 chips).</p>
       </section>
     </aside>
   </div>
@@ -266,7 +265,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const SUIT={s:'♠',h:'♥',d:'♦',c:'♣'};
 const rand=()=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]/4294967296};
 const clone=o=>JSON.parse(JSON.stringify(o));
-let swapOpen=null,clockOffset=0,me=null,S=null,prev=null,seats={},online=[],myCards=null,myCardsHand=-1,pile={},connected=false,armed='';
+let clockOffset=0,me=null,S=null,prev=null,seats={},online=[],myCards=null,myCardsHand=-1,pile={},connected=false,armed='';
 // The table code comes from the link: /t/ABCDE. No code means the start screen.
 const ROOM=(location.pathname.match(/^\/t\/([A-Za-z0-9]{3,12})/)||[])[1]?.toUpperCase()||null;
 const inviteLink=()=>location.origin+'/t/'+ROOM;
@@ -274,16 +273,16 @@ const inviteLink=()=>location.origin+'/t/'+ROOM;
 // chip colours from CONFIG
 document.head.insertAdjacentHTML('beforeend','<style>'+CONFIG.chips.map(c=>`.chip.c-${c.key}{--c:${c.color};--e:${c.edge}}`).join('')+'</style>');
 $('rules').innerHTML=[
-  'Chips: '+CONFIG.chips.map(c=>c.name+' '+c.value).join(', ')+'.',
-  'Blinds go up in levels: '+CONFIG.blinds.map(b=>b.join('/')).join(', ')+'. The dealer (whoever started the table) picks the level.',
+  'Chips: '+CONFIG.chips.map(c=>c.name+' '+fmt(c.value)).join(', ')+'.',
+  'Blinds go up in levels: '+CONFIG.blinds.map(b=>b.map(fmt).join('/')).join(', ')+'. The dealer (whoever started the table) picks the level.',
   'Before the flop you must match the big blind to see the flop (call or fold; no raising, except going all-in).',
   'Folding shows your cards to the whole table.',
   'One betting round per stage (flop, turn, river): the first bet sets the price, then everyone else calls or folds once. No re-raises, except an all-in.',
-  'Chip rule: if your bet could be made with a bigger chip you hold, the table swaps it for you. If you only have big chips, use ⇄ swap to change one for smaller chips (only down, never up), or press Call and the table makes change.',
+  'Chip rule: if your bet could be made with a bigger chip you hold, the table swaps it for you. If you only have big chips, use ⇄ swap to change one for smaller chips (one step down, e.g. 2,500 into 1,000s, never up), or press Call and the table makes change.',
   'After each hand the next one is dealt automatically after '+DEAL_SECONDS+' seconds (the dealer can deal sooner).',
   'All-in: everyone else must call or fold, then all remaining cards are dealt face up and the all-in player shows first.',
   'Turn timer: you have '+TURN_SECONDS+' seconds to act. If it runs out you automatically check (if it\'s free) or fold.',
-  'Buy-in: £5 = 1,000 chips. Rebuy when you like between hands. Play money only.'
+  'Buy-in: £100,000 = 100,000 chips, the same for everyone. Rebuy when you like between hands. Play money only.'
 ].map(t=>'<li>'+esc(t)+'</li>').join('');
 
 const tgl=c=>document.body.classList.toggle(c);
@@ -332,7 +331,7 @@ function renderMeta(){
   if(!connected){$('meta').innerHTML='<span>Connecting to the table…</span>';return}
   if(!S){$('meta').innerHTML='<span>Table <b>'+esc(ROOM)+'</b> · no one seated yet</span>';return}
   const stage={idle:'Waiting for the dealer',preflop:'Before the flop',flop:'Flop',turn:'Turn',river:'River',showdown:'Showdown',done:'Hand over'}[S.stage];
-  $('meta').innerHTML=`<span>Blinds <b>${S.blinds[0]}/${S.blinds[1]}</b></span><span>Hand <b>${S.handNo}</b></span><span><b>${esc(stage)}</b></span><span>Dealer: <b>${esc(nm(S.hostId)===`Someone`?'not seated':nm(S.hostId))}</b></span>`;
+  $('meta').innerHTML=`<span>Blinds <b>${fmtShort(S.blinds[0])}/${fmtShort(S.blinds[1])}</b></span><span>Hand <b>${S.handNo}</b></span><span><b>${esc(stage)}</b></span><span>Dealer: <b>${esc(nm(S.hostId)===`Someone`?'not seated':nm(S.hostId))}</b></span>`;
 }
 function renderTable(){
   const board=$('board'),newHand=!prev||prev.handNo!==S?.handNo,prevB=newHand?0:(prev?.board?.length||0);
@@ -340,12 +339,12 @@ function renderTable(){
   board.innerHTML=[0,1,2,3,4].map(i=>S.board[i]?cardHTML(S.board[i],i>=prevB?'flip':''):'<div class="slot"></div>').join('');
   board.querySelectorAll('.flip').forEach((c,i)=>c.style.animationDelay=(i*140)+'ms');
   const pot=S.players.reduce((a,p)=>a+p.total-p.bet,0);
-  $('pot').innerHTML=pot>0&&BETTING.includes(S.stage)?`<span class="mini">${stackChips(pot,10)}</span><span class="big">${pot}</span>`:'';
+  $('pot').innerHTML=pot>0&&BETTING.includes(S.stage)?`<span class="mini">${stackChips(pot,10)}</span><span class="big">${fmt(pot)}</span>`:'';
   let ban='';
   if(S.stage==='showdown'||S.stage==='done'){ // short: who won, with what, how much; and what you lost
-    ban=S.results.map(r=>`${r.id===me?'You':nm(r.id)} won ${r.won}${r.handName?' with '+withArticle(r.handName):' (everyone else folded)'}`).join(' · ');
-    const mp=P(S,me);if(mp){const lost=mp.total-((S.results.find(r=>r.id===me)||{}).won||0);if(lost>0)ban+=` · You lost ${lost}`}}
-  else if(S.toAct)ban=(S.toAct===me?'Your turn':nm(S.toAct)+' to act')+(S.currentBet?` · ${S.currentBet} to call`:'');
+    ban=S.results.map(r=>`${r.id===me?'You':nm(r.id)} won ${fmt(r.won)}${r.handName?' with '+withArticle(r.handName):' (everyone else folded)'}`).join(' · ');
+    const mp=P(S,me);if(mp){const lost=mp.total-((S.results.find(r=>r.id===me)||{}).won||0);if(lost>0)ban+=` · You lost ${fmt(lost)}`}}
+  else if(S.toAct)ban=(S.toAct===me?'Your turn':nm(S.toAct)+' to act')+(S.currentBet?` · ${fmt(S.currentBet)} to call`:'');
   else if(S.stage==='idle')ban=S.players.length?'Waiting for the dealer to deal':'Take a seat below';
   $('banner').textContent=ban;
   const ps=S.players,n=ps.length,mi=Math.max(0,ps.findIndex(p=>p.id===me));
@@ -356,11 +355,11 @@ function renderTable(){
     if(showCards){const c=p.shown||(p.id===me&&myCardsHand===S.handNo?myCards:null);cards=p.status==='out'?'':`<div class="cards">${cardHTML(c&&c[0])}${cardHTML(c&&c[1])}</div>`}
     const res=S.results.find(r=>r.id===p.id);
     const st=!p.ai&&!online.includes(p.id)?'Away':p.status==='folded'?'Folded':p.status==='allin'?'All-in':p.status==='out'&&S.stage!=='idle'&&BETTING.includes(S.stage)?'Sitting out':(p.handName||p.hand||'');
-    const tags=(p.id===S.dealerId&&S.handNo?'<span class="tag d">D</span>':'')+(BETTING.includes(S.stage)&&p.id===S.sbId?'<span class="tag b">SB</span>':'')+(BETTING.includes(S.stage)&&p.id===S.bbId?'<span class="tag b">BB</span>':'')+(res?`<span class="tag w">+${res.won}</span>`:'');
+    const tags=(p.id===S.dealerId&&S.handNo?'<span class="tag d">D</span>':'')+(BETTING.includes(S.stage)&&p.id===S.sbId?'<span class="tag b">SB</span>':'')+(BETTING.includes(S.stage)&&p.id===S.bbId?'<span class="tag b">BB</span>':'')+(res?`<span class="tag w">+${fmtShort(res.won)}</span>`:'');
     return `<div class="seat ${p.id===S.toAct?'turn':''} ${p.status==='folded'?'folded':''} ${y<50?'up':''}" data-id="${esc(p.id)}" style="--x:${x}%;--y:${y}%">
       ${cards}<div class="plate"><div class="nm">${esc(p.name)}${p.id===me?' (you)':''}${tags}</div>
-      <div class="st">${val(p.chips)} chips${st?' · '+esc(st):''}</div></div>
-      ${p.bet>0?`<div class="bet"><span class="mini">${stackChips(p.bet,5)}</span>${p.bet}</div>`:''}</div>`}).join('');
+      <div class="st">${fmt(val(p.chips))} chips${st?' · '+esc(st):''}</div></div>
+      ${p.bet>0?`<div class="bet"><span class="mini">${stackChips(p.bet,5)}</span>${fmtShort(p.bet)}</div>`:''}</div>`}).join('');
 }
 function myPlayer(){return S&&P(S,me)}
 function renderMine(){
@@ -370,7 +369,7 @@ function renderMine(){
   const p=myPlayer(),seat=seats[me];
   if(!p){
     const saved=seat?.name||localStorage.getItem('poker-name')||'';
-    box.innerHTML=`<form class="join" id="jf"><label for="nick">Your name at the table</label><input id="nick" maxlength="20" required value="${esc(saved)}" autocomplete="nickname"><button class="go">Take a seat (£5 = 1,000 chips)</button></form>${seat&&!seat.leave?'<p class="note" style="margin:0">You\'ll be seated when this hand ends.</p>':''}${!S||!S.players.length?'<p class="note" style="margin:0">You\'re first here, so you\'ll be the dealer. Use “Copy invite link” at the top to bring friends in.</p>':''}`;
+    box.innerHTML=`<form class="join" id="jf"><label for="nick">Your name at the table</label><input id="nick" maxlength="20" required value="${esc(saved)}" autocomplete="nickname"><button class="go">Take a seat (£100,000 buy-in)</button></form>${seat&&!seat.leave?'<p class="note" style="margin:0">You\'ll be seated when this hand ends.</p>':''}${!S||!S.players.length?'<p class="note" style="margin:0">You\'re first here, so you\'ll be the dealer. Use “Copy invite link” at the top to bring friends in.</p>':''}`;
     $('jf').onsubmit=e=>{e.preventDefault();join($('nick').value.trim())};return;
   }
   const myTurn=S.toAct===me&&BETTING.includes(S.stage);
@@ -380,31 +379,28 @@ function renderMine(){
   const avail=subStack(p.chips,pile)||p.chips,amt=val(pile);
   const cards=(myCardsHand===S.handNo&&myCards)?myCards:null;
   const inThis=p.status==='active'||p.status==='allin'||p.status==='folded';
-  if(swapOpen&&!(p.chips[swapOpen]>0))swapOpen=null;
   const cv=k=>DEN.find(d=>d[0]===k)[1];
-  const swapMenu=k=>`<div class="swapmenu" role="menu"><p>Swap one ${cv(k)} for:</p>${DEN.filter(([t,tv])=>tv<cv(k)).map(([t])=>{const res=swapResult(k,t);
-    return `<button data-swap="${t}" role="menuitem">${Object.entries(res).map(([c,n])=>n+' × '+chipHTML(c,'sm')+' '+cv(c)).join(' + ')}</button>`}).join('')}</div>`;
-  const tray=DEN.map(([k,v],i)=>{const n=avail[k]||0;return `<div class="chipwrap">${swapOpen===k?swapMenu(k):''}
-    <button class="chipcol" data-k="${k}" ${!myTurn||!n?'disabled':''} aria-label="Add a ${v} chip to your bet"><span class="pile">${Array.from({length:Math.min(n,8)},()=>chipHTML(k)).join('')}</span><small><b>${v}</b> × ${n}</small></button>
-    ${i<DEN.length-1?`<button class="chg ${swapOpen===k?'on':''}" data-chg="${k}" ${!(p.chips[k]>0)?'disabled':''} title="Swap one ${v} chip for smaller chips" aria-label="Swap one ${v} chip for smaller chips">⇄<span class="t"> swap</span></button>`:''}</div>`}).join('');
+  const nextDown=i=>DEN[i+1]; // each chip swaps only into the next smaller chip
+  const tray=DEN.map(([k,v],i)=>{const n=avail[k]||0;return `<div class="chipwrap">
+    <button class="chipcol" data-k="${k}" ${!myTurn||!n?'disabled':''} aria-label="Add a ${fmt(v)} chip to your bet"><span class="pile">${Array.from({length:Math.min(n,8)},()=>chipHTML(k)).join('')}</span><small><b>${fmtShort(v)}</b> × ${n}</small></button>
+    ${i<DEN.length-1?`<button class="chg" data-chg="${k}" data-to="${nextDown(i)[0]}" ${!(p.chips[k]>0)?'disabled':''} title="Swap one ${fmt(v)} chip for ${swapLabel(k,nextDown(i)[0])}" aria-label="Swap one ${fmt(v)} chip for ${swapLabel(k,nextDown(i)[0])}">⇄ ${fmtShort(nextDown(i)[1])}</button>`:''}</div>`}).join('');
   let label=need>0?'Click chips to call':'Click chips to bet',ok=false;
-  if(myTurn&&amt>0){if(amt===have){label='All-in '+amt;ok=true}else if(need>0&&amt===need){label='Call '+amt;ok=true}else if(need===0&&!S.betMade&&amt>=bb){label='Bet '+amt;ok=true}else label=need>0?(amt<need?`Add ${need-amt} more to call`:`Too much: call is ${need}`):(S.betMade?'Betting closed':`Minimum bet ${bb}`)}
+  if(myTurn&&amt>0){if(amt===have){label='All-in '+fmt(amt);ok=true}else if(need>0&&amt===need){label='Call '+fmt(amt);ok=true}else if(need===0&&!S.betMade&&amt>=bb){label='Bet '+fmt(amt);ok=true}else label=need>0?(amt<need?`Add ${fmt(need-amt)} more to call`:`Too much: call is ${fmt(need)}`):(S.betMade?'Betting closed':`Minimum bet ${fmt(bb)}`)}
   box.innerHTML=`<div class="hand">${inThis&&S.stage!=='idle'?(cardHTML(cards&&cards[0],'big')+cardHTML(cards&&cards[1],'big')):'<p class="note" style="margin:0">Cards appear here when you\'re dealt in.</p>'}</div>
     <div class="tray" id="tray">${tray}</div>
-    <div class="betarea"><span class="note">Your bet</span><span class="big" id="amt">${amt}</span><div class="betpile" id="betpile">${DEN.flatMap(([k])=>Array.from({length:pile[k]||0},()=>chipHTML(k,'sm'))).join('')}</div>
+    <div class="betarea"><span class="note">Your bet</span><span class="big" id="amt">${fmt(amt)}</span><div class="betpile" id="betpile">${DEN.flatMap(([k])=>Array.from({length:pile[k]||0},()=>chipHTML(k,'sm'))).join('')}</div>
       <button id="clear" ${!amt?'disabled':''}>Clear</button></div>
     <div class="actions">
       <button class="go" id="confirm" ${ok?'':'disabled'}>${esc(label)}</button>
-      ${need>0?`<button id="call" ${myTurn?'':'disabled'}>Call ${Math.min(need,have)}${need>=have?' (all-in)':''}</button>`:`<button id="check" ${myTurn?'':'disabled'}>Check</button>`}
-      <button id="allin" ${myTurn&&have>0?'':'disabled'}>All-in ${have}</button>
+      ${need>0?`<button id="call" ${myTurn?'':'disabled'}>Call ${fmt(Math.min(need,have))}${need>=have?' (all-in)':''}</button>`:`<button id="check" ${myTurn?'':'disabled'}>Check</button>`}
+      <button id="allin" ${myTurn&&have>0?'':'disabled'}>All-in ${fmt(have)}</button>
       <button class="warn" id="fold" ${myTurn?'':'disabled'}>Fold and show</button>
     </div>
-    <p class="hint">${myTurn?(need>0?`Click chips to build your bet, or press Call. You need ${need} to stay in.`:S.betMade?'Check, or go all-in.':`Check, or click chips to bet (minimum ${bb}).`):p.status==='out'?(have>0?'You\'ll be dealt in next hand.':'You\'re out of chips: rebuy from the ledger.'):S.toAct?`Waiting for ${esc(nm(S.toAct))}.`:'Waiting for the next hand.'}</p>`;
+    <p class="hint">${myTurn?(need>0?`Click chips to build your bet, or press Call. You need ${fmt(need)} to stay in.`:S.betMade?'Check, or go all-in.':`Check, or click chips to bet (minimum ${fmt(bb)}).`):p.status==='out'?(have>0?'You\'ll be dealt in next hand.':'You\'re out of chips: rebuy from the ledger.'):S.toAct?`Waiting for ${esc(nm(S.toAct))}.`:'Waiting for the next hand.'}</p>`;
   box.querySelectorAll('.chipcol').forEach(b=>b.onclick=()=>{const k=b.dataset.k;const from=rect(b.querySelector('.chip:last-child'));
     const np={...pile,[k]:(pile[k]||0)+1};const sw=applySwapRule(p.chips,np);
     if(sw!==np)toast('House rule: swapped for a bigger chip you hold.');pile=sw;renderMine();fly(from,rect('#betpile'),chipHTML(k))});
-  box.querySelectorAll('[data-chg]').forEach(b=>b.onclick=()=>{swapOpen=swapOpen===b.dataset.chg?null:b.dataset.chg;renderMine()});
-  box.querySelectorAll('[data-swap]').forEach(b=>b.onclick=()=>{requestChange(swapOpen,b.dataset.swap);swapOpen=null;renderMine()});
+  box.querySelectorAll('[data-chg]').forEach(b=>b.onclick=()=>requestChange(b.dataset.chg,b.dataset.to));
   $('clear').onclick=()=>{pile={};renderMine()};
   $('confirm').onclick=()=>send({type:'put',amount:amt,pile});
   if($('call'))$('call').onclick=()=>{const amtC=Math.min(need,have);const r=payFrom(p.chips,amtC);if(r.swaps)toast('The table made change for you.');send({type:'put',amount:amtC,pile:r.swaps?null:r.paid})};
@@ -423,7 +419,7 @@ function renderHost(){
   }
   box.innerHTML=`<h2>Dealer controls</h2><p class="note">You're the dealer. The game keeps running even if you close this tab.</p>
     <div class="row"><button class="go" id="deal" ${mid||!ready?'disabled':''}>Deal next hand</button>
-    <label for="lvl" class="note">Blinds</label><select id="lvl">${CONFIG.blinds.map((b,i)=>`<option value="${i}" ${i===S.level?'selected':''}>${b[0]} / ${b[1]}</option>`).join('')}</select></div>
+    <label for="lvl" class="note">Blinds</label><select id="lvl">${CONFIG.blinds.map((b,i)=>`<option value="${i}" ${i===S.level?'selected':''}>${fmtShort(b[0])} / ${fmtShort(b[1])}</option>`).join('')}</select></div>
     <div class="row">${mid&&S.toAct&&S.toAct!==me?`<button id="ff">Fold for ${esc(nm(S.toAct))}</button>`:''}${mid?`<button id="cancel">${armed==='cancel'?'Tap again to confirm':'Cancel hand'}</button>`:''}
     ${!mid?(S.players.some(p=>p.ai)?'<button id="noai">Remove computer players</button>':'<button id="addai">Add 3 computer players</button>'):''}
     <button id="reset">${armed==='reset'?'Tap again: clears everyone':'Reset table'}</button></div>
@@ -439,11 +435,11 @@ function renderHost(){
 function arm(what,fn){if(armed===what){armed='';fn()}else{armed=what;setTimeout(()=>{if(armed===what){armed='';render()}},4000)}render()}
 function renderLedger(){
   if(!S||(!S.players.length&&!(S.left||[]).length)){$('ledger').innerHTML='<p class="note">No one is seated yet.</p>';return}
-  const pp=CONFIG.buyInPounds/CONFIG.buyInChips,money=x=>(x<0?'−':'')+'£'+Math.abs(x).toFixed(2);
+  const pp=CONFIG.buyInPounds/CONFIG.buyInChips,money=x=>(x<0?'−':'')+'£'+fmt(Math.round(Math.abs(x)));
   const rows=[...S.players.map(p=>({name:p.name,buyins:p.buyins,chips:val(p.chips)+(BETTING.includes(S.stage)?p.total:0),me:p.id===me})),...(S.left||[]).map(l=>({...l,name:l.name+' (left)'}))];
   const p=myPlayer(),mid=BETTING.includes(S.stage);
-  $('ledger').innerHTML=`<table><thead><tr><th>Player</th><th class="n">Bought in</th><th class="n">Chips</th><th class="n">Up / down</th></tr></thead><tbody>${rows.map(r=>{const net=(r.chips-r.buyins*CONFIG.buyInChips)*pp;return `<tr><td>${esc(r.name)}${r.me?' (you)':''}</td><td class="n">${money(r.buyins*CONFIG.buyInPounds)}</td><td class="n">${r.chips}</td><td class="n ${net>0?'pos':net<0?'neg':''}">${money(net)}</td></tr>`}).join('')}</tbody></table>
-  ${p?`<div class="row" style="margin-top:10px"><button id="rebuy">Rebuy £${CONFIG.buyInPounds} (+${CONFIG.buyInChips})</button><button id="leave">${armed==='leave'?'Tap again to leave':'Leave table'}</button></div>${(seats[me]?.rebuys||0)>p.rebuysDone?'<p class="note">Rebuy lands before the next hand.</p>':''}`:''}`;
+  $('ledger').innerHTML=`<table><thead><tr><th>Player</th><th class="n">Bought in</th><th class="n">Chips</th><th class="n">Up / down</th></tr></thead><tbody>${rows.map(r=>{const net=(r.chips-r.buyins*CONFIG.buyInChips)*pp;return `<tr><td>${esc(r.name)}${r.me?' (you)':''}</td><td class="n">${money(r.buyins*CONFIG.buyInPounds)}</td><td class="n">${fmt(r.chips)}</td><td class="n ${net>0?'pos':net<0?'neg':''}">${money(net)}</td></tr>`}).join('')}</tbody></table>
+  ${p?`<div class="row" style="margin-top:10px"><button id="rebuy">Rebuy £${fmtShort(CONFIG.buyInPounds)}</button><button id="leave">${armed==='leave'?'Tap again to leave':'Leave table'}</button></div>${(seats[me]?.rebuys||0)>p.rebuysDone?'<p class="note">Rebuy lands before the next hand.</p>':''}`:''}`;
   if(p){$('rebuy').onclick=()=>msg({type:'rebuy'});$('leave').onclick=()=>arm('leave',()=>msg({type:'leave'}))}
 }
 // No log panel: only time-out notices pop up briefly (winners are shown in the banner over the table).
@@ -476,7 +472,8 @@ let ws=null,retry=0;
 function msg(m){if(ws&&ws.readyState===1)ws.send(JSON.stringify(m));else toast('Not connected: reconnecting…')}
 function send(a){pile={};msg({type:'action',a:{...a,pile:a.pile||null},hand:S.handNo,step:S.step})}
 function requestChange(k,to){msg({type:'change',key:k,to})}
-document.addEventListener('click',e=>{if(swapOpen&&!e.target.closest('.chipwrap')){swapOpen=null;renderMine()}});
+// Text on a swap button, e.g. "2×1k+1×500" for swapping a 2,500 chip into smaller chips.
+function swapLabel(k,to){return Object.entries(swapResult(k,to)).map(([c,n])=>n+'×'+fmtShort(DEN.find(d=>d[0]===c)[1])).join('+')}
 function join(name){if(!name)return;localStorage.setItem('poker-name',name);msg({type:'join',name})}
 function openTable(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',a=new Uint32Array(5);crypto.getRandomValues(a);location.href='/t/'+[...a].map(x=>A[x%A.length]).join('')}
 function connect(){
