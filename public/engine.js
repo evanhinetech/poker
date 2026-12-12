@@ -93,8 +93,9 @@ function syncSeats(S,seats,between){
     if(!p)continue;
     if(s.name&&p.name!==String(s.name).slice(0,20))p.name=String(s.name).slice(0,20);
     if(s.change&&s.change.id!==p.changeDone){p.changeDone=s.change.id;if(s.change.to?swapDown(p.chips,s.change.key,s.change.to):breakChip(p.chips,s.change.key))log(S,p.name+' changed a '+CONFIG.chips.find(c=>c.key===s.change.key).name.toLowerCase()+' chip for smaller ones.')}
-    if(between&&(s.rebuys||0)>p.rebuysDone){while(p.rebuysDone<s.rebuys){p.rebuysDone++;p.buyins++;for(const k in CONFIG.startingStack)p.chips[k]=(p.chips[k]||0)+CONFIG.startingStack[k]}
-      log(S,p.name+' bought in again (now '+p.buyins+' buy-ins).')}
+    // A rebuy only counts if the player has lost all their chips.
+    if(between&&(s.rebuys||0)>p.rebuysDone){let did=false;while(p.rebuysDone<s.rebuys){p.rebuysDone++;if(val(p.chips)===0){did=true;p.buyins++;for(const k in CONFIG.startingStack)p.chips[k]=(p.chips[k]||0)+CONFIG.startingStack[k]}}
+      if(did)log(S,p.name+' bought in again (now '+p.buyins+' buy-ins).')}
   }
   if(between){for(const p of S.players)if(p.ai&&val(p.chips)===0){p.chips={...CONFIG.startingStack};p.buyins++;log(S,p.name+' rebought.')}
   S.players=S.players.filter(p=>{const s=seats[p.id];if(p.ai||(s&&!s.leave))return true;

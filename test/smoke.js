@@ -55,6 +55,11 @@ function client(name) {
     const after = me(); if (after.k !== before.k - 1 || after.b !== before.b + 2) fail('swap did not work ' + JSON.stringify([before, after]));
     sam.ws.send(JSON.stringify({ type: 'change', key: 'w', to: 'k' })); await new Promise(r => setTimeout(r, 300));
     if (JSON.stringify(me()) !== JSON.stringify(after)) fail('swapping up should not be allowed');
-    console.log('swap ok'); }
+    console.log('swap ok');
+    // buying in again is refused while you still have chips
+    const buyins = () => sam.S.players.find(p => p.id === sam.me).buyins;
+    sam.ws.send(JSON.stringify({ type: 'rebuy' })); await new Promise(r => setTimeout(r, 400));
+    if (buyins() !== 1) fail('rebuy allowed while holding chips');
+    console.log('rebuy refused ok'); }
   console.log('PASS'); srv.kill(); process.exit(0);
 })();

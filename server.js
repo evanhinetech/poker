@@ -154,7 +154,11 @@ function handle(ws, m) {
       { const i = E.DEN.findIndex(d => d[0] === m.key); // only one step down: the next smaller chip
         if (seat && i >= 0 && i < E.DEN.length - 1) seat.change = { id: rid(6), key: m.key, to: E.DEN[i + 1][0] }; }
       break;
-    case 'rebuy': if (seat) seat.rebuys = (seat.rebuys || 0) + 1; break;
+    case 'rebuy': { // only allowed after losing everything, between hands
+      const pl = S && E.P(S, me);
+      if (!seat || !pl) break;
+      if (mid || E.val(pl.chips) > 0) { toast(ws, 'You can only buy in again once you have lost all your chips.'); break; }
+      seat.rebuys = (seat.rebuys || 0) + 1; break; }
     case 'leave': if (seat) seat.leave = true; break;
     case 'takeover':
       if (!S || !E.P(S, me) || isHost) return;

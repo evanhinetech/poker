@@ -156,7 +156,8 @@ h1{font-size:clamp(20px,3.2vh,28px);white-space:nowrap}
 .seat .cards .card{width:30px;height:43px;font-size:12px}
 .seat{width:clamp(96px,10vw,130px)}
 .board{min-height:calc(var(--cw)*1.42)}
-.mine{margin:0;padding:8px 12px;gap:6px 18px;border-radius:12px;flex:none;grid-template-columns:auto minmax(0,1fr) auto auto}
+.mine{margin:0;padding:8px 12px;gap:6px 18px;border-radius:12px;flex:none;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:"tray hand bet act"}
+.mine .hand{grid-area:hand;justify-content:center}.mine .betarea{grid-area:bet}.mine .tray{grid-area:tray}.mine .actions{grid-area:act}
 .mine .hint{display:none}
 .chipcol .pile{height:calc(var(--cw)*1.45)}
 .chipcol .pile .chip{width:calc(var(--cw)*.78);height:calc(var(--cw)*.78);margin-top:calc(var(--cw)*-.62)}
@@ -186,7 +187,7 @@ body.rules .modal{display:flex}
   .seat .bet{font-size:11px}
   .tablebox{margin:20px 0 16px}
   .mine{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"hand bet" "tray act";gap:6px 10px;padding:8px}
-  .mine .hand{grid-area:hand}.mine .betarea{grid-area:bet}.mine .tray{grid-area:tray}.mine .actions{grid-area:act}
+  .mine .hand{justify-content:flex-start}
   .hand{gap:4px}
   .tray{gap:2px;justify-content:space-between;flex-wrap:nowrap;align-self:end}
   .chipcol{padding:2px}.chipcol small{font-size:11px}.chipcol .pile .chip{width:calc(var(--cw)*.82);height:calc(var(--cw)*.82);margin-top:calc(var(--cw)*-.66)}
@@ -282,7 +283,7 @@ $('rules').innerHTML=[
   'After each hand the next one is dealt automatically after '+DEAL_SECONDS+' seconds (the dealer can deal sooner).',
   'All-in: everyone else must call or fold, then all remaining cards are dealt face up and the all-in player shows first.',
   'Turn timer: you have '+TURN_SECONDS+' seconds to act. If it runs out you automatically check (if it\'s free) or fold.',
-  'Buy-in: £100,000 = 100,000 chips, the same for everyone. Rebuy when you like between hands. Play money only.'
+  'Buy-in: £100,000 = 100,000 chips, the same for everyone. You can only buy in again after you have lost all your chips. Play money only.'
 ].map(t=>'<li>'+esc(t)+'</li>').join('');
 
 const tgl=c=>document.body.classList.toggle(c);
@@ -439,8 +440,8 @@ function renderLedger(){
   const rows=[...S.players.map(p=>({name:p.name,buyins:p.buyins,chips:val(p.chips)+(BETTING.includes(S.stage)?p.total:0),me:p.id===me})),...(S.left||[]).map(l=>({...l,name:l.name+' (left)'}))];
   const p=myPlayer(),mid=BETTING.includes(S.stage);
   $('ledger').innerHTML=`<table><thead><tr><th>Player</th><th class="n">Bought in</th><th class="n">Chips</th><th class="n">Up / down</th></tr></thead><tbody>${rows.map(r=>{const net=(r.chips-r.buyins*CONFIG.buyInChips)*pp;return `<tr><td>${esc(r.name)}${r.me?' (you)':''}</td><td class="n">${money(r.buyins*CONFIG.buyInPounds)}</td><td class="n">${fmt(r.chips)}</td><td class="n ${net>0?'pos':net<0?'neg':''}">${money(net)}</td></tr>`}).join('')}</tbody></table>
-  ${p?`<div class="row" style="margin-top:10px"><button id="rebuy">Rebuy £${fmtShort(CONFIG.buyInPounds)}</button><button id="leave">${armed==='leave'?'Tap again to leave':'Leave table'}</button></div>${(seats[me]?.rebuys||0)>p.rebuysDone?'<p class="note">Rebuy lands before the next hand.</p>':''}`:''}`;
-  if(p){$('rebuy').onclick=()=>msg({type:'rebuy'});$('leave').onclick=()=>arm('leave',()=>msg({type:'leave'}))}
+  ${p?`<div class="row" style="margin-top:10px">${val(p.chips)===0&&!mid?`<button class="go" id="rebuy">Buy in again £${fmtShort(CONFIG.buyInPounds)}</button>`:''}<button id="leave">${armed==='leave'?'Tap again to leave':'Leave table'}</button></div>${(seats[me]?.rebuys||0)>p.rebuysDone?'<p class="note">Rebuy lands before the next hand.</p>':''}`:''}`;
+  if(p){if($('rebuy'))$('rebuy').onclick=()=>msg({type:'rebuy'});$('leave').onclick=()=>arm('leave',()=>msg({type:'leave'}))}
 }
 // No log panel: only time-out notices pop up briefly (winners are shown in the banner over the table).
 let logSeen=-1;
