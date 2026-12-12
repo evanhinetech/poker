@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Home poker table</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Playfair+Display:wght@600;700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 /*
 VOICE: a relaxed home game, warm and a little showy, never casino-garish.
@@ -201,6 +201,118 @@ body.rules .modal{display:flex}
 }
 @media(max-height:600px){.tm .bar{width:80px}}
 @media(prefers-reduced-motion:reduce){#fx>*{transition:none}.card.flip,.pop{animation:none}}
+
+/* ================= CASINO THEME (2026-12-12) =================
+   A modern casino look layered on top of the rules above: black lacquer and gold,
+   emerald felt, polished chips and crisp cards. Only colours, type, shadows and
+   animation live here, so the layout above (chips left, cards middle, buttons right)
+   is untouched. To tweak the look, change the variables in this :root block.      */
+:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark;
+  --bg:#0b0907;--ink:#f6efe1;--muted:#b4a68c;
+  --panel:#15110d;--panel-2:#1d1712;--line:#3a2f20;
+  --felt:#0f6b45;--felt-dark:#063521;--felt-light:#1b8f5e;
+  --rail:#120e0b;--rail-light:#3a2d22;
+  --gold:#d9b25a;--gold-hi:#f7e2a1;--gold-lo:#9b7428;--brass:#e3bd5f;
+  --red:#d23a3a;--win:#5fd38d;
+  --gold-grad:linear-gradient(180deg,var(--gold-hi),var(--gold) 45%,var(--gold-lo));
+  --display:'Playfair Display',Fraunces,Georgia,serif}
+body{background:radial-gradient(120% 90% at 50% 0%,#241a10 0%,#120d09 45%,var(--bg) 80%) fixed,var(--bg);color:var(--ink);letter-spacing:.005em}
+h1,h2,.big{font-family:var(--display);letter-spacing:.01em}
+.big,.card,.pot{font-variant-numeric:lining-nums}
+h1{background:var(--gold-grad);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800;text-shadow:none;filter:drop-shadow(0 1px 0 #0009)}
+h1::before{content:'\2660\FE0E  ';font-size:.8em;vertical-align:.05em}
+h2{color:var(--gold-hi);font-weight:700}
+.meta{color:var(--muted)}.meta b{color:var(--gold-hi)}
+
+/* buttons: dark lacquer with a gold hairline; gold for the main action */
+button{background:linear-gradient(180deg,#221b14,#15110d);color:var(--ink);border:1px solid #4a3c27;
+  box-shadow:inset 0 1px 0 #ffffff12,0 2px 6px #0007;transition:transform .12s,box-shadow .2s,border-color .2s,filter .2s;letter-spacing:.01em}
+button:hover:not(:disabled){border-color:var(--gold);box-shadow:inset 0 1px 0 #ffffff1a,0 0 0 1px #d9b25a40,0 4px 14px #0009;transform:translateY(-1px)}
+button:active:not(:disabled){transform:translateY(0);filter:brightness(.92)}
+button.go{background:var(--gold-grad);color:#241806;border-color:#f3d98b;text-shadow:0 1px 0 #fff5;box-shadow:inset 0 1px 0 #fff8,0 3px 10px #0008,0 0 18px #d9b25a33}
+button.go:hover:not(:disabled){box-shadow:inset 0 1px 0 #fff8,0 4px 16px #000a,0 0 26px #d9b25a66;border-color:#fff1c4}
+button.warn{background:linear-gradient(180deg,#e05050,#a51f24);color:#fff;border-color:#f08a8a55;box-shadow:inset 0 1px 0 #ffffff40,0 3px 10px #0008}
+button:disabled{filter:saturate(.4)}
+button:focus-visible,input:focus-visible,select:focus-visible,.chipcol:focus-visible{outline-color:var(--gold-hi)}
+input,select{background:#0f0c09;border-color:#4a3c27;color:var(--ink)}
+input::placeholder{color:#7d7262}
+
+/* panels: smoked glass with a fine gold edge */
+.panel{background:linear-gradient(180deg,#1b1611f2,#110d0af2);border:1px solid var(--line);
+  box-shadow:inset 0 1px 0 #d9b25a1f,0 10px 30px #0008}
+.mine{border-color:#5a4628;box-shadow:inset 0 1px 0 #d9b25a33,0 -6px 30px #0007,0 10px 30px #0009}
+table td,table th{border-bottom-color:#2e251a}
+table th{color:var(--gold);font-weight:600;font-size:.86em;text-transform:uppercase;letter-spacing:.08em}
+.pos{color:var(--win)}.neg{color:#ff7b72}
+.note,.hint{color:var(--muted)}
+.log li{border-bottom-color:#2a2219}
+
+/* the table: black leather rail with a gold trim, emerald felt with a gold inlay */
+.rail{background:radial-gradient(ellipse at 50% 18%,var(--rail-light),var(--rail) 62%,#050403);
+  box-shadow:0 30px 60px #000c,0 0 0 1px #000,inset 0 2px 0 #ffffff1c,inset 0 -6px 18px #000a}
+.rail::after{content:'';position:absolute;inset:4.6%;border-radius:50%;border:2px solid var(--gold);
+  box-shadow:0 0 0 1px #0008,0 0 12px #d9b25a55,inset 0 0 0 1px #0006;pointer-events:none}
+.felt{background:
+    radial-gradient(ellipse at 50% 38%,#ffffff14,transparent 55%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .18 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 50% 42%,var(--felt-light),var(--felt) 48%,var(--felt-dark));
+  box-shadow:inset 0 0 60px #000b,inset 0 0 0 1px #0009}
+.felt::before{content:'';position:absolute;inset:7% 9%;border-radius:50%;border:1px solid #f7e2a12e;pointer-events:none}
+.slot{border:1.5px solid #f7e2a130;background:#00000014;box-shadow:inset 0 0 10px #0003}
+.pot{color:var(--gold-hi);text-shadow:0 1px 2px #000a}
+.pot .big{background:var(--gold-grad);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 1px 1px #000c)}
+.banner{background:#0a0806cc;border:1px solid #d9b25a55;color:var(--gold-hi);box-shadow:0 4px 16px #0008;backdrop-filter:blur(4px);font-weight:600;animation:bannerIn .4s ease-out both}
+@keyframes bannerIn{from{opacity:0;transform:translateY(4px) scale(.97)}to{opacity:1;transform:none}}
+.tm{color:var(--gold-hi)}
+.tm .bar{background:#0009;box-shadow:inset 0 0 0 1px #d9b25a33}
+.tm .bar i{background:var(--gold-grad);box-shadow:0 0 8px #d9b25a88}
+.tm.low .bar i{background:linear-gradient(180deg,#ff8a7a,#d23a3a);box-shadow:0 0 10px #ff5a4d}
+
+/* seats */
+.seat .plate{background:linear-gradient(180deg,#1c1712f0,#0b0907f2);border:1px solid #d9b25a40;
+  box-shadow:0 8px 18px #000a,inset 0 1px 0 #ffffff12}
+.seat.turn .plate{border-color:var(--gold-hi);animation:turnGlow 1.6s ease-in-out infinite}
+@keyframes turnGlow{0%,100%{box-shadow:0 0 0 2px #d9b25a66,0 0 16px #d9b25a55,0 8px 18px #000a}50%{box-shadow:0 0 0 3px #f7e2a1aa,0 0 28px #d9b25a99,0 8px 18px #000a}}
+.seat .nm{color:#fff;letter-spacing:.01em}
+.seat .st{color:#cdbf9f}
+.seat .bet{color:var(--gold-hi);text-shadow:0 1px 2px #000}
+.tag.d{background:linear-gradient(180deg,#fff,#d9d4c8);color:#111;box-shadow:0 1px 2px #0008}
+.tag.b{background:var(--gold-grad);color:#241806}
+.tag.w{background:linear-gradient(180deg,#6be39a,#1f8f52);color:#04150b;animation:winPop .5s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes winPop{from{transform:scale(.3)}to{transform:none}}
+
+/* cards: bright stock with a soft edge; backs in burgundy with a gold lattice */
+.card{background:linear-gradient(160deg,#ffffff,#f3eee4);color:#141414;border-radius:8px;
+  box-shadow:0 1px 0 #fff inset,0 0 0 1px #00000026,0 4px 10px #0007;font-family:var(--display)}
+.card.red{color:#c8202e}
+.card.back{background:
+    repeating-linear-gradient(45deg,#d9b25a55 0 1px,transparent 1px 7px),
+    repeating-linear-gradient(-45deg,#d9b25a55 0 1px,transparent 1px 7px),
+    radial-gradient(circle at 50% 50%,#8d1a2c,#56101c);
+  border:2.5px solid #f6efe1;box-shadow:inset 0 0 0 1.5px var(--gold),0 4px 10px #0007}
+.hand .card{box-shadow:0 1px 0 #fff inset,0 0 0 1px #00000026,0 8px 20px #000a,0 0 0 1px #d9b25a33}
+
+/* chips: glossy face, dashed inlay ring and a light rim so dark chips read on dark felt */
+.chip{position:relative;background:
+    linear-gradient(155deg,#ffffff55,transparent 42%),
+    radial-gradient(circle,var(--c) 52%,transparent 53%),
+    repeating-conic-gradient(var(--e) 0 15deg,var(--c) 15deg 45deg);
+  box-shadow:0 0 0 1px #000c,0 0 0 2px #ffffff1f,0 3px 4px #000a,inset 0 0 0 2px #0003}
+.chip::after{content:'';position:absolute;inset:23%;border-radius:50%;border:1px dashed color-mix(in srgb,var(--e) 75%,transparent);pointer-events:none}
+.chip.sm::after{inset:25%;border-width:.5px}
+.chipcol small{color:var(--muted)}.chipcol small b{color:var(--gold-hi)}
+.chipcol:hover:not(:disabled) .pile{filter:drop-shadow(0 0 8px #d9b25a66)}
+.chg{background:#120e0b;border-color:#4a3c27;color:#e8dcc2}
+.betarea .big{background:var(--gold-grad);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 1px 1px #000c)}
+.betpile .chip{animation:pop .3s ease-out both}
+
+/* overlays */
+.modal{background:#000c;backdrop-filter:blur(6px)}
+.modal .panel{border-color:#5a4628}
+.swapmenu{background:#15110d;border-color:#5a4628}
+.toast{background:#0d0a07f2;color:var(--gold-hi);border:1px solid #d9b25a66;box-shadow:0 10px 30px #000c}
+@media(max-width:820px){body.menu .side{background:#0e0b08f7;border:1px solid var(--line)}}
+@media(prefers-reduced-motion:reduce){.seat.turn .plate,.banner,.tag.w,.betpile .chip{animation:none}.hand .card:hover{transform:none}button{transition:none}}
 </style>
 </head>
 <body>
