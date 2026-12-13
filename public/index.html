@@ -313,6 +313,63 @@ table th{color:var(--gold);font-weight:600;font-size:.86em;text-transform:upperc
 .toast{background:#0d0a07f2;color:var(--gold-hi);border:1px solid #d9b25a66;box-shadow:0 10px 30px #000c}
 @media(max-width:820px){body.menu .side{background:#0e0b08f7;border:1px solid var(--line)}}
 @media(prefers-reduced-motion:reduce){.seat.turn .plate,.banner,.tag.w,.betpile .chip{animation:none}.hand .card:hover{transform:none}button{transition:none}}
+
+/* ================= REAL TABLE + ALL-IN BY THE CHIPS (2026-12-13) =================
+   Stadium-shaped table like a card room: padded black leather rail with stitching,
+   a wooden racetrack, felt with a printed betting line and the table name.        */
+.rail,.felt{border-radius:999px}
+.rail{background:
+    radial-gradient(120% 60% at 50% 0%,#ffffff14,transparent 50%),
+    radial-gradient(ellipse at 50% 50%,#2a221c,#15110e 70%,#080605);
+  box-shadow:0 30px 60px #000c,0 0 0 1px #000,inset 0 3px 2px #ffffff22,inset 0 -8px 16px #000c,inset 0 0 0 2px #0008}
+/* stitching on the padded rail */
+.rail::before{content:'';position:absolute;inset:1.6% 1.1%;border-radius:999px;border:1.5px dashed #ffffff2a;pointer-events:none}
+/* wooden racetrack between the rail and the felt */
+.rail::after{inset:3.7% 2.9%;border-radius:999px;border:0;
+  background:
+    linear-gradient(180deg,#ffffff22,transparent 30%,transparent 70%,#00000055),
+    repeating-linear-gradient(100deg,#6e3f1f 0 7px,#7c4826 7px 11px,#5f351a 11px 17px,#86512b 17px 20px);
+  box-shadow:inset 0 0 0 1px #00000088,inset 0 2px 3px #ffffff33,0 0 0 1px #000}
+.felt{box-shadow:inset 0 0 60px #000b,inset 0 0 0 1px #0009,0 0 0 2px var(--gold),0 0 10px #d9b25a55}
+/* printed betting line and table name */
+.felt::before{inset:9% 7%;border-radius:999px;border:2px solid #f7e2a140;box-shadow:0 0 0 5px #f7e2a10d}
+.felt::after{content:'HOME POKER';position:absolute;left:50%;bottom:23%;transform:translateX(-50%);pointer-events:none;
+  font-family:var(--display);font-weight:800;font-size:clamp(14px,2.4vw,30px);letter-spacing:.35em;white-space:nowrap;
+  color:#f7e2a12b;text-shadow:0 1px 0 #0003}
+.slot{border:1.5px solid #f7e2a138;border-radius:8px}
+@media(max-width:820px){.felt::after{display:none}}
+
+/* All-in lives beside the chips */
+.tray{align-items:flex-end}
+.allin{flex:none;align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  min-height:0;padding:6px 10px;border-radius:12px;line-height:1.1;font-weight:800;letter-spacing:.04em;text-transform:uppercase;font-size:13px;
+  background:linear-gradient(180deg,#3a0f14,#1c0709);border:1.5px solid var(--gold);color:var(--gold-hi);
+  box-shadow:inset 0 1px 0 #ffffff1f,0 0 14px #d23a3a44,0 3px 10px #0008}
+.allin small{font-size:11px;font-weight:600;letter-spacing:0;text-transform:none;color:#f1dcae}
+.allin:hover:not(:disabled){box-shadow:inset 0 1px 0 #ffffff26,0 0 22px #d23a3a88,0 4px 14px #000a;border-color:var(--gold-hi)}
+.actions .warn{grid-column:1/-1}
+@media(max-width:820px){.tray{flex-wrap:wrap}.tray .chipwrap{flex:1 1 0}.allin{flex:1 0 100%;flex-direction:row;gap:8px;min-height:34px;padding:0 8px;font-size:12px;border-radius:10px}.allin small{font-size:12px}}
+
+/* ================= YOUR SEAT + SLIMMER SIDE PANEL (2026-12-13) =================
+   Your own two cards sit large on the table (no name or chip count there: your chips
+   are in the tray below), the bottom panel has no cards, and the dealer controls and
+   ledger on the right are narrower and smaller.                                      */
+.mine .hand{display:none}
+.seat.me .plate{display:none}
+.seat.me .cards{margin:0;gap:6px;z-index:0}
+.seat.me .cards .card{width:calc(var(--cw)*1.2);height:calc(var(--cw)*1.7);font-size:calc(var(--cw)*.5);border-radius:9px}
+.seat.me.turn .cards .card{box-shadow:0 0 0 2px var(--gold-hi),0 0 22px #d9b25aaa,0 8px 18px #000a}
+.seat.me .bet{top:auto;bottom:calc(100% + 6px)}
+@media(min-width:821px){.app{grid-template-columns:minmax(0,1fr) clamp(200px,17vw,240px)}}
+.side{gap:6px}
+.side .panel{padding:8px 10px;border-radius:10px}
+.side h2{font-size:14px;margin:0 0 4px}
+.side .note{font-size:11px;line-height:1.35}
+.side button,.side select{min-height:30px;padding:0 8px;font-size:12.5px;border-radius:8px}
+.side .row{gap:5px}
+.side table{font-size:11.5px}.side td,.side th{padding:3px 2px}
+.side th{font-size:9.5px;letter-spacing:.04em}
+@media(max-width:820px){.seat.me .cards .card{width:calc(var(--cw)*1.15);height:calc(var(--cw)*1.63)}}
 </style>
 </head>
 <body>
@@ -394,7 +451,7 @@ $('rules').innerHTML=[
   'One betting round per stage (flop, turn, river): the first bet sets the price, then everyone else calls or folds once. No re-raises, except an all-in.',
   'Chip rule: if your bet could be made with a bigger chip you hold, the table swaps it for you. If you only have big chips, use ⇄ swap to change one for smaller chips (one step down, e.g. 2,500 into 1,000s, never up), or press Call and the table makes change.',
   'After each hand the next one is dealt automatically after '+DEAL_SECONDS+' seconds (the dealer can deal sooner).',
-  'All-in: everyone else must call or fold, then all remaining cards are dealt face up and the all-in player shows first.',
+  'All-in: press All-in (next to your chips) on your turn to bet everything you have. Everyone else must call or fold, then all remaining cards are dealt face up and the all-in player shows first.',
   'Turn timer: you have '+TURN_SECONDS+' seconds to act. If it runs out you automatically check (if it\'s free) or fold.',
   'Buy-in: £100,000 = 100,000 chips, the same for everyone. You can only buy in again after you have lost all your chips. Play money only.'
 ].filter(Boolean).map(t=>'<li>'+esc(t)+'</li>').join('');
@@ -470,7 +527,7 @@ function renderTable(){
     const res=S.results.find(r=>r.id===p.id);
     const st=!p.ai&&!online.includes(p.id)?'Away':p.status==='folded'?'Folded':p.status==='allin'?'All-in':p.status==='out'&&S.stage!=='idle'&&BETTING.includes(S.stage)?'Sitting out':(p.handName||p.hand||'');
     const tags=(p.id===S.dealerId&&S.handNo?'<span class="tag d">D</span>':'')+(BETTING.includes(S.stage)&&p.id===S.sbId?'<span class="tag b">SB</span>':'')+(BETTING.includes(S.stage)&&p.id===S.bbId?'<span class="tag b">BB</span>':'')+(res?`<span class="tag w">+${fmtShort(res.won)}</span>`:'');
-    return `<div class="seat ${p.id===S.toAct?'turn':''} ${p.status==='folded'?'folded':''} ${y<50?'up':''}" data-id="${esc(p.id)}" style="--x:${x}%;--y:${y}%">
+    return `<div class="seat ${p.id===S.toAct?'turn':''} ${p.status==='folded'?'folded':''} ${y<50?'up':''} ${p.id===me?'me':''}" data-id="${esc(p.id)}" style="--x:${x}%;--y:${y}%">
       ${cards}<div class="plate"><div class="nm">${esc(p.name)}${p.id===me?' (you)':''}${tags}</div>
       <div class="st">${fmt(val(p.chips))} chips${st?' · '+esc(st):''}</div></div>
       ${p.bet>0?`<div class="bet"><span class="mini">${stackChips(p.bet,5)}</span>${fmtShort(p.bet)}</div>`:''}</div>`}).join('');
@@ -501,13 +558,12 @@ function renderMine(){
   let label=need>0?'Click chips to call':'Click chips to bet',ok=false;
   if(myTurn&&amt>0){if(amt===have){label='All-in '+fmt(amt);ok=true}else if(need>0&&amt===need){label='Call '+fmt(amt);ok=true}else if(need===0&&!S.betMade&&amt>=bb){label='Bet '+fmt(amt);ok=true}else label=need>0?(amt<need?`Add ${fmt(need-amt)} more to call`:`Too much: call is ${fmt(need)}`):(S.betMade?'Betting closed':`Minimum bet ${fmt(bb)}`)}
   box.innerHTML=`<div class="hand">${inThis&&S.stage!=='idle'?(cardHTML(cards&&cards[0],'big')+cardHTML(cards&&cards[1],'big')):'<p class="note" style="margin:0">Cards appear here when you\'re dealt in.</p>'}</div>
-    <div class="tray" id="tray">${tray}</div>
+    <div class="tray" id="tray">${tray}<button class="allin" id="allin" ${myTurn&&have>0?'':'disabled'} aria-label="Go all-in with ${fmt(have)}">All-in<small>${fmtShort(have)}</small></button></div>
     <div class="betarea"><span class="note">Your bet</span><span class="big" id="amt">${fmt(amt)}</span><div class="betpile" id="betpile">${DEN.flatMap(([k])=>Array.from({length:pile[k]||0},()=>chipHTML(k,'sm'))).join('')}</div>
       <button id="clear" ${!amt?'disabled':''}>Clear</button></div>
     <div class="actions">
       <button class="go" id="confirm" ${ok?'':'disabled'}>${esc(label)}</button>
       ${need>0?`<button id="call" ${myTurn?'':'disabled'}>Call ${fmt(Math.min(need,have))}${need>=have?' (all-in)':''}</button>`:`<button id="check" ${myTurn?'':'disabled'}>Check</button>`}
-      <button id="allin" ${myTurn&&have>0?'':'disabled'}>All-in ${fmt(have)}</button>
       <button class="warn" id="fold" ${myTurn?'':'disabled'}>Fold and show</button>
     </div>
     <p class="hint">${myTurn?(need>0?`Click chips to build your bet, or press Call. You need ${fmt(need)} to stay in.`:S.betMade?'Check, or go all-in.':`Check, or click chips to bet (minimum ${fmt(bb)}).`):p.status==='out'?(have>0?'You\'ll be dealt in next hand.':'You\'re out of chips: rebuy from the ledger.'):S.toAct?`Waiting for ${esc(nm(S.toAct))}.`:'Waiting for the next hand.'}</p>`;
