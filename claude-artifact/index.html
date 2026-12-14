@@ -1,0 +1,1369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Home poker table</title>
+<meta name="claude:search" content="A live multiplayer Texas Hold'em table for a group of friends, played on a green felt with coloured chips. Players take a seat, click chips from their stack to build a bet, and the dealer's page runs the hand. Tracks buy-ins as play money in a ledger. Career mode: start with a £10,000 bankroll, level up by playing, and unlock bigger casinos and new games like Short Deck, Omaha and Royal Hold'em. Walk your character around a town into different casinos, dress them at the tailor, and compare levels and cash on a shared scoreboard. Also known as a home game, card table or poker night.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Playfair+Display:wght@600;700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: a relaxed home game, warm and a little showy, never casino-garish.
+IDEA: the felt table itself: green baize, a wooden rail, clay chips and paper cards.
+PICTURE: the oval table with seats, board and pot is the whole first screen.
+COLOUR and TYPE: felt green leads, walnut rail supports, brass accent; Fraunces for the table name and big numbers, Inter for everything else.
+LAYOUT: table on top, your hand and chip tray right under it, ledger, dealer controls and log below.
+
+HOW TO CHANGE THINGS (for Evan):
+- Colours: edit the --felt / --rail / --brass variables just below.
+- Chip colours, values, blinds and buy-in: edit CONFIG at the top of the first <script>.
+- Casinos (stakes, level and bankroll needed), games (which level unlocks them), starting money
+  and the XP needed for each level: also in CONFIG (casinos, games, career).
+- Characters (the face on each seat), and which level unlocks each one: CONFIG.characters.
+- The town (buildings, clothes colours, hats and the level each hat unlocks): TOWN at the start of the town code
+  near the bottom of the page. How many players the scoreboard lists: CONFIG.scoreboardSize.
+- Animation speed: edit --fly below (and FLY_MS in the app script).
+*/
+:root{color-scheme:light dark;
+  --bg:light-dark(#efe9df,#14110e);--ink:light-dark(#1d1a16,#f1ebe1);--muted:light-dark(#6b6257,#b3a897);
+  --panel:light-dark(#fffaf2,#1f1a15);--line:light-dark(#ddd2c2,#3a3128);
+  --felt:#13734a;--felt-dark:#0b4f32;--rail:#5b3420;--rail-light:#8a5434;--brass:#e8c25a;--red:#c62a2a;
+  --fly:520ms}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:Fraunces,Georgia,serif}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.05;margin:0}
+h2{font-size:20px;margin:0 0 10px}
+button,select,input{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+button.go{background:var(--brass);color:#2a1d05;border-color:#b8962f}
+button.warn{background:var(--red);color:#fff;border-color:#8f1d1d}
+button:focus-visible,input:focus-visible,select:focus-visible,.chipcol:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+input,select{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.wrap{max-width:1240px;margin:0 auto;padding:16px max(3vw,12px) 48px}
+header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;justify-content:space-between;margin-bottom:12px}
+.meta{color:var(--muted);font-size:14px;display:flex;flex-wrap:wrap;gap:4px 16px}
+.meta b{color:var(--ink)}
+/* ---------- table ---------- */
+.tablebox{position:relative;aspect-ratio:2/1;max-height:560px;width:100%;margin:0 auto 18px}
+.rail{position:absolute;inset:0;border-radius:50%/50%;background:radial-gradient(ellipse at 50% 30%,var(--rail-light),var(--rail) 70%);box-shadow:0 18px 40px #0006,inset 0 2px 0 #fff3}
+.felt{position:absolute;inset:5.5%;border-radius:50%;background:radial-gradient(ellipse at 50% 40%,#1a8a5a,var(--felt) 45%,var(--felt-dark));box-shadow:inset 0 0 40px #0008}
+.center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:8px;width:60%}
+.board{display:flex;gap:6px;justify-content:center;min-height:78px}
+.slot{width:52px;height:74px;border-radius:7px;border:2px dashed #ffffff30}
+.pot{color:#fff;display:flex;align-items:center;gap:10px;font-weight:700;min-height:34px}
+.pot .big{font-size:22px}
+.banner{color:#fff;text-align:center;font-size:14px;background:#0005;padding:4px 12px;border-radius:20px;max-width:100%}
+.banner:empty{display:none}
+.tm{display:flex;align-items:center;gap:8px;color:#fff;font-weight:700;font-size:15px;visibility:hidden}
+.tm .bar{width:120px;height:8px;border-radius:6px;background:#0006;overflow:hidden}
+.tm .bar i{display:block;height:100%;width:100%;background:var(--brass)}
+.tm.low .bar i{background:#ff5a4d}.tm.low{color:#ffb4ac}
+.deck{position:absolute;left:50%;top:22%;transform:translate(-50%,-50%)}
+.seat{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);width:132px;text-align:center;color:#fff;z-index:2}
+.seat .plate{background:#0d0b09d9;border:2px solid #ffffff22;border-radius:12px;padding:5px 8px;box-shadow:0 6px 14px #0007;transition:border-color .3s,box-shadow .3s}
+.seat.turn .plate{border-color:var(--brass);box-shadow:0 0 0 4px #e8c25a55,0 6px 14px #0007}
+.seat.folded{opacity:.62}
+.seat .nm{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seat .st{font-size:12px;color:#d9d2c6;white-space:nowrap}
+.seat .cards{display:flex;gap:3px;justify-content:center;margin-bottom:-14px;position:relative;z-index:-1}
+.seat .cards .card{width:38px;height:54px;font-size:13px}
+.seat .bet{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:4px;color:#fff;font-weight:700;font-size:13px;white-space:nowrap;top:calc(100% + 6px)}
+.seat.up .bet{top:auto;bottom:calc(100% + 6px)}
+.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:20px;padding:0 6px;margin-left:3px;vertical-align:1px}
+.tag.d{background:#fff;color:#111}.tag.b{background:var(--brass);color:#2a1d05}
+.tag.w{background:#2e9b5f}
+/* ---------- cards ---------- */
+.card{width:52px;height:74px;border-radius:7px;background:#fffdf8;color:#151515;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;line-height:1;box-shadow:0 2px 5px #0006;font-size:18px;flex:none}
+.card i{font-style:normal;font-size:1.15em}
+.card.red{color:var(--red)}
+.card.back{background:repeating-linear-gradient(45deg,#8e1f2b 0 5px,#a7303d 5px 10px);border:3px solid #fffdf8}
+.card.big{width:70px;height:100px;font-size:26px}
+.card.flip{animation:flip .55s cubic-bezier(.2,.8,.3,1) both}
+@keyframes flip{from{transform:rotateY(90deg) translateY(-12px);opacity:0}to{transform:none;opacity:1}}
+.pop{animation:pop .35s ease-out both}
+@keyframes pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+/* ---------- chips (colours injected from CONFIG) ---------- */
+.chip{--c:#888;--e:#fff;width:26px;height:26px;border-radius:50%;background:radial-gradient(circle,var(--c) 52%,transparent 53%),repeating-conic-gradient(var(--e) 0 15deg,var(--c) 15deg 45deg);box-shadow:0 0 0 1.5px #000a,0 2px 3px #0007,inset 0 0 0 2px #0003;display:inline-block;flex:none}
+.chip.sm{width:18px;height:18px}
+.mini{display:flex;gap:2px;justify-content:center;margin-top:3px;flex-wrap:wrap}
+.mini span{display:flex;align-items:center;gap:1px;font-size:11px;color:#e9e3d7}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:50}
+#fx>*{position:fixed;left:0;top:0;transition:transform var(--fly) cubic-bezier(.3,.7,.2,1),opacity var(--fly)}
+/* ---------- your area ---------- */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.mine{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px 24px;align-items:center;margin-bottom:18px}
+.hand{display:flex;gap:8px}
+.tray{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.chipcol{display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;padding:4px;min-height:0;cursor:pointer;border-radius:10px}
+.chipcol .pile{display:flex;flex-direction:column-reverse;align-items:center;height:96px;justify-content:flex-start}
+.chipcol .pile .chip{width:44px;height:44px;margin-top:-36px}
+.chipcol .pile .chip:last-child{margin-top:0}
+.chipcol small{font-size:13px;color:var(--muted);font-weight:600}
+.chipcol:disabled{opacity:.8}.chipcol:hover:not(:disabled) .pile{transform:translateY(-3px)}
+.chipcol .pile{transition:transform .15s}
+.chg{font-size:12px;min-height:28px;padding:0 8px;border-radius:8px}
+.betarea{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:150px}
+.betpile{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;min-height:30px;max-width:180px}
+.betarea .big{font-size:30px;line-height:1}
+.actions{display:flex;flex-wrap:wrap;gap:8px;grid-column:1/-1}
+.hint{grid-column:1/-1;color:var(--muted);font-size:14px;margin:0}
+.join{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+td,th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pos{color:#1f8a4c}.neg{color:var(--red)}
+.log{font-size:14px;color:var(--muted);max-height:260px;overflow:auto;margin:0;padding:0;list-style:none}.log li{padding:3px 0;border-bottom:1px solid var(--line)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+details summary{cursor:pointer;font-weight:700}
+.rules li{margin-bottom:6px}
+.note{font-size:14px;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:12px;z-index:60;font-size:14px;max-width:92vw;transition:opacity .3s}
+.toast{pointer-events:none}.toast:empty{opacity:0}
+
+/* ---------- one-screen layout: the page never scrolls ---------- */
+html,body{height:100%;overflow:hidden}
+.wrap{height:100dvh;max-width:none;margin:0;padding:8px 12px;display:flex;flex-direction:column;gap:6px}
+header{margin:0;flex:none;flex-wrap:nowrap;gap:12px}
+h1{font-size:clamp(20px,3.2vh,28px);white-space:nowrap}
+.meta{flex:1;justify-content:flex-end;font-size:13px;gap:2px 12px}
+.hbtn{min-height:34px;padding:0 12px;font-size:14px;flex:none}
+#menubtn{display:none}
+.app{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(260px,24vw,320px);gap:12px}
+.left{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}
+.tablebox{flex:1;min-height:0;aspect-ratio:auto;max-height:none;margin:22px 0 14px;width:100%}
+.side{display:flex;flex-direction:column;gap:8px;min-height:0}
+.side .panel{padding:10px 12px;border-radius:12px;display:flex;flex-direction:column;min-height:0}
+.side h2{font-size:16px;margin:0 0 6px}
+.side .note{font-size:12.5px;margin:4px 0 0}
+.side button{min-height:38px;padding:0 12px;font-size:14px}
+.side table{font-size:13px}.side td,.side th{padding:4px 4px}
+#hostbox{flex:none}
+#ledgerbox{flex:0 1 auto;max-height:100%;overflow:auto}
+#logbox{flex:1 1 0;min-height:70px}
+.log{flex:1;overflow:auto;max-height:none;min-height:0;font-size:13px}
+.row{margin-bottom:6px}
+:root{--cw:clamp(34px,6.2vh,54px)}
+.card{width:var(--cw);height:calc(var(--cw)*1.42);font-size:calc(var(--cw)*.36)}.slot{width:var(--cw);height:calc(var(--cw)*1.42)}
+.card.big{width:calc(var(--cw)*1.25);height:calc(var(--cw)*1.78);font-size:calc(var(--cw)*.5)}
+.seat .cards .card{width:30px;height:43px;font-size:12px}
+.seat{width:clamp(96px,10vw,130px)}
+.board{min-height:calc(var(--cw)*1.42)}
+.mine{margin:0;padding:8px 12px;gap:6px 18px;border-radius:12px;flex:none}
+.mine .hint{display:none}
+.chipcol .pile{height:calc(var(--cw)*1.45)}
+.chipcol .pile .chip{width:calc(var(--cw)*.78);height:calc(var(--cw)*.78);margin-top:calc(var(--cw)*-.62)}
+.chipcol .pile .chip:last-child{margin-top:0}
+.tray{gap:8px}
+.chg{min-height:24px;font-size:11px;padding:0 6px}
+.actions button{min-height:40px}
+.betarea{min-width:120px}.betarea .big{font-size:26px}
+.betarea button{min-height:32px}
+.modal{position:fixed;inset:0;background:#000a;z-index:70;display:none;align-items:center;justify-content:center;padding:16px}
+body.rules .modal{display:flex}
+.modal .panel{max-width:560px;max-height:90dvh;overflow:auto}
+/* chips on the left, buttons on the right */
+.mine{grid-template-columns:auto minmax(0,1fr) clamp(210px,24vw,270px);gap:6px 20px}
+.mine .hand{justify-self:center}
+.tray{flex-wrap:nowrap;gap:6px}
+.mright{display:flex;flex-direction:column;gap:6px;align-items:stretch;min-width:0}
+.mright .betarea{flex-direction:row;justify-content:space-between;align-items:center;min-width:0;gap:8px}
+.mright .betarea .note{display:none}
+.mright .betpile{max-width:90px;min-height:0}
+.mright .actions{display:grid;grid-template-columns:1fr 1fr;grid-column:auto;gap:6px}
+.mright .actions button{padding:0 6px;font-size:14px}
+.chgrow{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;max-width:80px}
+.chg{min-height:22px;padding:0 5px;font-size:11px;border-radius:6px}
+@media(max-width:820px){
+  #menubtn{display:inline-block}
+  .app{grid-template-columns:minmax(0,1fr)}
+  .side{display:none}
+  body.menu .side{display:flex;position:fixed;inset:48px 8px 8px;z-index:40;background:var(--bg);padding:8px;overflow:auto;border-radius:14px;box-shadow:0 10px 40px #000a}
+  body.menu #ledgerbox{max-height:none;flex:none}body.menu #logbox{min-height:140px}
+  .meta{display:none}
+  h1{font-size:19px;flex:1}
+  .tm .bar{width:70px}
+  :root{--cw:clamp(30px,5.6vh,46px)}
+  .seat{width:84px}.seat .nm{font-size:12px}.seat .st{font-size:10.5px}.seat .plate{padding:3px 5px}
+  .seat .cards .card{width:24px;height:34px;font-size:10px}
+  .seat .bet{font-size:11px}
+  .tablebox{margin:20px 0 16px}
+  .mine{grid-template-columns:minmax(0,1fr);gap:6px;padding:8px}
+  .hand{order:-1;justify-content:center}.mright .actions{grid-template-columns:repeat(3,1fr)}
+  .hand{gap:4px}
+  .tray{gap:2px;justify-content:space-between}
+  .chgrow{max-width:58px}
+  .chipcol{padding:2px}.chipcol small{font-size:11px}.chipcol .pile .chip{width:calc(var(--cw)*.9);height:calc(var(--cw)*.9);margin-top:calc(var(--cw)*-.72)}
+  .chg{font-size:10px;padding:0 3px}
+  .mright .actions button{min-height:42px;font-size:13px;padding:0 2px}
+  .banner{font-size:12px}
+}
+@media(max-height:600px){.tm .bar{width:80px}}
+@media(prefers-reduced-motion:reduce){#fx>*{transition:none}.card.flip,.pop{animation:none}}
+
+/* ================= CASINO THEME (2026-12-12) =================
+   A modern casino look layered on top of the rules above: black lacquer and gold,
+   emerald felt, polished chips and crisp cards. Only colours, type, shadows and
+   animation live here, so the layout above (chips left, cards middle, buttons right)
+   is untouched. To tweak the look, change the variables in this :root block.      */
+:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark;
+  --bg:#0b0907;--ink:#f6efe1;--muted:#b4a68c;
+  --panel:#15110d;--panel-2:#1d1712;--line:#3a2f20;
+  --felt:#0f6b45;--felt-dark:#063521;--felt-light:#1b8f5e;
+  --rail:#120e0b;--rail-light:#3a2d22;
+  --gold:#d9b25a;--gold-hi:#f7e2a1;--gold-lo:#9b7428;--brass:#e3bd5f;
+  --red:#d23a3a;--win:#5fd38d;
+  --gold-grad:linear-gradient(180deg,var(--gold-hi),var(--gold) 45%,var(--gold-lo));
+  --display:'Playfair Display',Fraunces,Georgia,serif}
+body{background:radial-gradient(120% 90% at 50% 0%,#241a10 0%,#120d09 45%,var(--bg) 80%) fixed,var(--bg);color:var(--ink);letter-spacing:.005em}
+h1,h2,.big{font-family:var(--display);letter-spacing:.01em}
+.big,.card,.pot{font-variant-numeric:lining-nums}
+h1{background:var(--gold-grad);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800;text-shadow:none;filter:drop-shadow(0 1px 0 #0009)}
+h1::before{content:'\2660\FE0E  ';font-size:.8em;vertical-align:.05em}
+h2{color:var(--gold-hi);font-weight:700}
+.meta{color:var(--muted)}.meta b{color:var(--gold-hi)}
+
+/* buttons: dark lacquer with a gold hairline; gold for the main action */
+button{background:linear-gradient(180deg,#221b14,#15110d);color:var(--ink);border:1px solid #4a3c27;
+  box-shadow:inset 0 1px 0 #ffffff12,0 2px 6px #0007;transition:transform .12s,box-shadow .2s,border-color .2s,filter .2s;letter-spacing:.01em}
+button:hover:not(:disabled){border-color:var(--gold);box-shadow:inset 0 1px 0 #ffffff1a,0 0 0 1px #d9b25a40,0 4px 14px #0009;transform:translateY(-1px)}
+button:active:not(:disabled){transform:translateY(0);filter:brightness(.92)}
+button.go{background:var(--gold-grad);color:#241806;border-color:#f3d98b;text-shadow:0 1px 0 #fff5;box-shadow:inset 0 1px 0 #fff8,0 3px 10px #0008,0 0 18px #d9b25a33}
+button.go:hover:not(:disabled){box-shadow:inset 0 1px 0 #fff8,0 4px 16px #000a,0 0 26px #d9b25a66;border-color:#fff1c4}
+button.warn{background:linear-gradient(180deg,#e05050,#a51f24);color:#fff;border-color:#f08a8a55;box-shadow:inset 0 1px 0 #ffffff40,0 3px 10px #0008}
+button:disabled{filter:saturate(.4)}
+button:focus-visible,input:focus-visible,select:focus-visible,.chipcol:focus-visible{outline-color:var(--gold-hi)}
+input,select{background:#0f0c09;border-color:#4a3c27;color:var(--ink)}
+input::placeholder{color:#7d7262}
+
+/* panels: smoked glass with a fine gold edge */
+.panel{background:linear-gradient(180deg,#1b1611f2,#110d0af2);border:1px solid var(--line);
+  box-shadow:inset 0 1px 0 #d9b25a1f,0 10px 30px #0008}
+.mine{border-color:#5a4628;box-shadow:inset 0 1px 0 #d9b25a33,0 -6px 30px #0007,0 10px 30px #0009}
+table td,table th{border-bottom-color:#2e251a}
+table th{color:var(--gold);font-weight:600;font-size:.86em;text-transform:uppercase;letter-spacing:.08em}
+.pos{color:var(--win)}.neg{color:#ff7b72}
+.note,.hint{color:var(--muted)}
+.log li{border-bottom-color:#2a2219}
+
+/* the table: black leather rail with a gold trim, emerald felt with a gold inlay */
+.rail{background:radial-gradient(ellipse at 50% 18%,var(--rail-light),var(--rail) 62%,#050403);
+  box-shadow:0 30px 60px #000c,0 0 0 1px #000,inset 0 2px 0 #ffffff1c,inset 0 -6px 18px #000a}
+.rail::after{content:'';position:absolute;inset:4.6%;border-radius:50%;border:2px solid var(--gold);
+  box-shadow:0 0 0 1px #0008,0 0 12px #d9b25a55,inset 0 0 0 1px #0006;pointer-events:none}
+.felt{background:
+    radial-gradient(ellipse at 50% 38%,#ffffff14,transparent 55%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .18 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 50% 42%,var(--felt-light),var(--felt) 48%,var(--felt-dark));
+  box-shadow:inset 0 0 60px #000b,inset 0 0 0 1px #0009}
+.felt::before{content:'';position:absolute;inset:7% 9%;border-radius:50%;border:1px solid #f7e2a12e;pointer-events:none}
+.slot{border:1.5px solid #f7e2a130;background:#00000014;box-shadow:inset 0 0 10px #0003}
+.pot{color:var(--gold-hi);text-shadow:0 1px 2px #000a}
+.pot .big{background:var(--gold-grad);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 1px 1px #000c)}
+.banner{background:#0a0806cc;border:1px solid #d9b25a55;color:var(--gold-hi);box-shadow:0 4px 16px #0008;backdrop-filter:blur(4px);font-weight:600;animation:bannerIn .4s ease-out both}
+@keyframes bannerIn{from{opacity:0;transform:translateY(4px) scale(.97)}to{opacity:1;transform:none}}
+.tm{color:var(--gold-hi)}
+.tm .bar{background:#0009;box-shadow:inset 0 0 0 1px #d9b25a33}
+.tm .bar i{background:var(--gold-grad);box-shadow:0 0 8px #d9b25a88}
+.tm.low .bar i{background:linear-gradient(180deg,#ff8a7a,#d23a3a);box-shadow:0 0 10px #ff5a4d}
+
+/* seats */
+.seat .plate{background:linear-gradient(180deg,#1c1712f0,#0b0907f2);border:1px solid #d9b25a40;
+  box-shadow:0 8px 18px #000a,inset 0 1px 0 #ffffff12}
+.seat.turn .plate{border-color:var(--gold-hi);animation:turnGlow 1.6s ease-in-out infinite}
+@keyframes turnGlow{0%,100%{box-shadow:0 0 0 2px #d9b25a66,0 0 16px #d9b25a55,0 8px 18px #000a}50%{box-shadow:0 0 0 3px #f7e2a1aa,0 0 28px #d9b25a99,0 8px 18px #000a}}
+.seat .nm{color:#fff;letter-spacing:.01em}
+.seat .st{color:#cdbf9f}
+.seat .bet{color:var(--gold-hi);text-shadow:0 1px 2px #000}
+.tag.d{background:linear-gradient(180deg,#fff,#d9d4c8);color:#111;box-shadow:0 1px 2px #0008}
+.tag.b{background:var(--gold-grad);color:#241806}
+.tag.w{background:linear-gradient(180deg,#6be39a,#1f8f52);color:#04150b;animation:winPop .5s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes winPop{from{transform:scale(.3)}to{transform:none}}
+
+/* cards: bright stock with a soft edge; backs in burgundy with a gold lattice */
+.card{background:linear-gradient(160deg,#ffffff,#f3eee4);color:#141414;border-radius:8px;
+  box-shadow:0 1px 0 #fff inset,0 0 0 1px #00000026,0 4px 10px #0007;font-family:var(--display)}
+.card.red{color:#c8202e}
+.card.back{background:
+    repeating-linear-gradient(45deg,#d9b25a55 0 1px,transparent 1px 7px),
+    repeating-linear-gradient(-45deg,#d9b25a55 0 1px,transparent 1px 7px),
+    radial-gradient(circle at 50% 50%,#8d1a2c,#56101c);
+  border:2.5px solid #f6efe1;box-shadow:inset 0 0 0 1.5px var(--gold),0 4px 10px #0007}
+.hand .card{box-shadow:0 1px 0 #fff inset,0 0 0 1px #00000026,0 8px 20px #000a,0 0 0 1px #d9b25a33}
+
+/* chips: glossy face, dashed inlay ring and a light rim so dark chips read on dark felt */
+.chip{position:relative;background:
+    linear-gradient(155deg,#ffffff55,transparent 42%),
+    radial-gradient(circle,var(--c) 52%,transparent 53%),
+    repeating-conic-gradient(var(--e) 0 15deg,var(--c) 15deg 45deg);
+  box-shadow:0 0 0 1px #000c,0 0 0 2px #ffffff1f,0 3px 4px #000a,inset 0 0 0 2px #0003}
+.chip::after{content:'';position:absolute;inset:23%;border-radius:50%;border:1px dashed color-mix(in srgb,var(--e) 75%,transparent);pointer-events:none}
+.chip.sm::after{inset:25%;border-width:.5px}
+.chipcol small{color:var(--muted)}.chipcol small b{color:var(--gold-hi)}
+.chipcol:hover:not(:disabled) .pile{filter:drop-shadow(0 0 8px #d9b25a66)}
+.chg{background:#120e0b;border-color:#4a3c27;color:#e8dcc2}
+.betarea .big{background:var(--gold-grad);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 1px 1px #000c)}
+.betpile .chip{animation:pop .3s ease-out both}
+
+/* overlays */
+.modal{background:#000c;backdrop-filter:blur(6px)}
+.modal .panel{border-color:#5a4628}
+.swapmenu{background:#15110d;border-color:#5a4628}
+.toast{background:#0d0a07f2;color:var(--gold-hi);border:1px solid #d9b25a66;box-shadow:0 10px 30px #000c}
+@media(max-width:820px){body.menu .side{background:#0e0b08f7;border:1px solid var(--line)}}
+@media(prefers-reduced-motion:reduce){.seat.turn .plate,.banner,.tag.w,.betpile .chip{animation:none}.hand .card:hover{transform:none}button{transition:none}}
+
+/* ================= REAL TABLE + ALL-IN BY THE CHIPS (2026-12-13) =================
+   Stadium-shaped table like a card room: padded black leather rail with stitching,
+   a wooden racetrack, felt with a printed betting line and the table name.        */
+.rail,.felt{border-radius:999px}
+.rail{background:
+    radial-gradient(120% 60% at 50% 0%,#ffffff14,transparent 50%),
+    radial-gradient(ellipse at 50% 50%,#2a221c,#15110e 70%,#080605);
+  box-shadow:0 30px 60px #000c,0 0 0 1px #000,inset 0 3px 2px #ffffff22,inset 0 -8px 16px #000c,inset 0 0 0 2px #0008}
+/* stitching on the padded rail */
+.rail::before{content:'';position:absolute;inset:1.6% 1.1%;border-radius:999px;border:1.5px dashed #ffffff2a;pointer-events:none}
+/* wooden racetrack between the rail and the felt */
+.rail::after{inset:3.7% 2.9%;border-radius:999px;border:0;
+  background:
+    linear-gradient(180deg,#ffffff22,transparent 30%,transparent 70%,#00000055),
+    repeating-linear-gradient(100deg,#6e3f1f 0 7px,#7c4826 7px 11px,#5f351a 11px 17px,#86512b 17px 20px);
+  box-shadow:inset 0 0 0 1px #00000088,inset 0 2px 3px #ffffff33,0 0 0 1px #000}
+.felt{box-shadow:inset 0 0 60px #000b,inset 0 0 0 1px #0009,0 0 0 2px var(--gold),0 0 10px #d9b25a55}
+/* printed betting line and table name */
+.felt::before{inset:9% 7%;border-radius:999px;border:2px solid #f7e2a140;box-shadow:0 0 0 5px #f7e2a10d}
+.felt::after{content:'HOME POKER';position:absolute;left:50%;bottom:23%;transform:translateX(-50%);pointer-events:none;
+  font-family:var(--display);font-weight:800;font-size:clamp(14px,2.4vw,30px);letter-spacing:.35em;white-space:nowrap;
+  color:#f7e2a12b;text-shadow:0 1px 0 #0003}
+.slot{border:1.5px solid #f7e2a138;border-radius:8px}
+@media(max-width:820px){.felt::after{display:none}}
+
+/* All-in lives beside the chips */
+.tray{align-items:flex-end}
+.allin{flex:none;align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  min-height:0;padding:6px 10px;border-radius:12px;line-height:1.1;font-weight:800;letter-spacing:.04em;text-transform:uppercase;font-size:13px;
+  background:linear-gradient(180deg,#3a0f14,#1c0709);border:1.5px solid var(--gold);color:var(--gold-hi);
+  box-shadow:inset 0 1px 0 #ffffff1f,0 0 14px #d23a3a44,0 3px 10px #0008}
+.allin small{font-size:11px;font-weight:600;letter-spacing:0;text-transform:none;color:#f1dcae}
+.allin:hover:not(:disabled){box-shadow:inset 0 1px 0 #ffffff26,0 0 22px #d23a3a88,0 4px 14px #000a;border-color:var(--gold-hi)}
+.actions .warn{grid-column:1/-1}
+@media(max-width:820px){.tray{flex-wrap:wrap}.tray .chipwrap{flex:1 1 0}.allin{flex:1 0 100%;flex-direction:row;gap:8px;min-height:34px;padding:0 8px;font-size:12px;border-radius:10px}.allin small{font-size:12px}}
+
+/* ================= YOUR SEAT + SLIMMER SIDE PANEL (2026-12-13) =================
+   Your own two cards sit large on the table (no name or chip count there: your chips
+   are in the tray below), the bottom panel has no cards, and the dealer controls and
+   ledger on the right are narrower and smaller.                                      */
+.mine .hand{display:none}
+.seat.me .plate{display:none}
+.seat.me .cards{margin:0;gap:6px;z-index:0}
+.seat.me .cards .card{width:calc(var(--cw)*1.2);height:calc(var(--cw)*1.7);font-size:calc(var(--cw)*.5);border-radius:9px}
+.seat.me.turn .cards .card{box-shadow:0 0 0 2px var(--gold-hi),0 0 22px #d9b25aaa,0 8px 18px #000a}
+.seat.me .bet{top:auto;bottom:calc(100% + 6px)}
+@media(min-width:821px){.app{grid-template-columns:minmax(0,1fr) clamp(200px,17vw,240px)}}
+.side{gap:6px}
+.side .panel{padding:8px 10px;border-radius:10px}
+.side h2{font-size:14px;margin:0 0 4px}
+.side .note{font-size:11px;line-height:1.35}
+.side button,.side select{min-height:30px;padding:0 8px;font-size:12.5px;border-radius:8px}
+.side .row{gap:5px}
+.side table{font-size:11.5px}.side td,.side th{padding:3px 2px}
+.side th{font-size:9.5px;letter-spacing:.04em}
+@media(max-width:820px){.seat.me .cards .card{width:calc(var(--cw)*1.15);height:calc(var(--cw)*1.63)}}
+
+/* ================= CAREER: casinos, levels and games (2026-12-13) ================= */
+.felt::after{content:attr(data-name)}
+.cbadge{flex:none;font-size:13px;color:var(--muted);white-space:nowrap;padding:4px 10px;border:1px solid #d9b25a55;border-radius:20px;background:#0a0806cc}
+.cbadge b{color:var(--gold-hi)}.cbadge:empty{display:none}
+#careerbox{flex:none}
+/* SCOREBOARD: every player's level and money, shared live */
+#boardbox{flex:0 1 auto;max-height:260px;overflow:auto}
+.boardhd{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px}.boardhd h2{margin:0}
+.sortbtns{display:flex;gap:3px}.sortbtns button{min-height:26px!important;padding:0 7px!important;font-size:11px!important}
+.sortbtns button[aria-pressed=true]{background:var(--brass);color:#2a1d05;border-color:#b8962f}
+.sboard{width:100%;border-collapse:collapse}.sboard td{vertical-align:middle}
+.sboard .rk{width:20px;color:var(--muted);font-variant-numeric:tabular-nums}
+.sboard .who{display:flex;align-items:center;gap:6px;overflow:hidden}.sboard .who span.nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sboard .av{--s:24px;font-size:14px}
+.sboard tr.me td{color:var(--gold-hi,#f3d27a);font-weight:700}
+.sboard .live{display:inline-block;width:6px;height:6px;border-radius:50%;background:#4cd07d;margin-left:4px;flex:none}
+.lvrow{display:flex;justify-content:space-between;align-items:baseline;gap:6px}.lvrow b{color:var(--gold-hi);font-family:var(--display);font-size:15px}
+.xpbar{height:7px;border-radius:6px;background:#0009;box-shadow:inset 0 0 0 1px #d9b25a33;overflow:hidden;margin:3px 0 6px}
+.xpbar i{display:block;height:100%;background:var(--gold-grad);box-shadow:0 0 8px #d9b25a88;transition:width .6s}
+.mine.lobbymode{display:block;max-height:46dvh;overflow:auto}
+.casinos{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-top:8px}
+.casino{display:flex;flex-direction:column;gap:3px;padding:10px;border:1px solid #5a4628;border-radius:12px;background:linear-gradient(180deg,#221a12,#120e0a);font-size:13px}
+.casino>b{font-family:var(--display);color:var(--gold-hi);font-size:16px}
+.casino .note{font-size:12px;margin:0}.casino .req{color:var(--muted);font-size:12px}
+.casino button{margin-top:auto;min-height:36px;font-size:14px}
+.casino.locked{opacity:.55;border-color:var(--line)}
+.seat .cards.n4{gap:0}.seat .cards.n4 .card+.card{margin-left:-10px}
+.seat.me .cards.n4{gap:0}.seat.me .cards.n4 .card{width:calc(var(--cw)*1.05);height:calc(var(--cw)*1.5);font-size:calc(var(--cw)*.42)}.seat.me .cards.n4 .card+.card{margin-left:calc(var(--cw)*-.3)}
+@media(max-width:820px){h1{font-size:16px}.cbadge{font-size:11.5px;padding:3px 8px}.mine.lobbymode{max-height:52dvh}}
+
+/* ================= CHARACTERS on the seats (2026-12-13) =================
+   Each seat shows its player's character as a round portrait on the left of the name plate.
+   Your own seat shows your character next to your cards. Characters are listed in CONFIG.  */
+.av{--s:40px;width:var(--s);height:var(--s);flex:none;display:inline-grid;place-items:center;border-radius:50%;
+  font-size:calc(var(--s)*.58);line-height:1;color:#fff;font-weight:700;
+  font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",var(--display,serif);
+  background:var(--bg);background:radial-gradient(circle at 35% 28%,color-mix(in srgb,var(--bg) 55%,#fff),var(--bg) 55%,color-mix(in srgb,var(--bg) 55%,#000));
+  box-shadow:0 0 0 2px var(--gold,#d9b25a),0 3px 8px #000a;transition:box-shadow .3s,filter .3s}
+.seat .plate{position:relative;padding-left:30px}
+.seat .plate>.av{position:absolute;left:-20px;top:50%;transform:translateY(-50%);--s:46px}
+.seat.turn .av{box-shadow:0 0 0 3px var(--gold-hi,#f3d27a),0 0 16px #e8c25acc,0 3px 8px #000a}
+.seat.folded .av{filter:grayscale(.85) brightness(.8)}
+.avme{display:none}
+.seat.me{display:flex;align-items:center;justify-content:center;gap:10px;width:auto}
+.seat.me .avme{display:block}.seat.me .avme .av{--s:58px}
+.charrow{display:flex;align-items:center;gap:8px;margin:2px 0 6px}.charrow>div{flex:1;min-width:0;display:flex;flex-direction:column}
+.charrow b{color:var(--gold-hi);font-size:13px}.charrow .note{margin:0}.charrow .av{--s:38px}
+.chbtn{flex:none}
+.chargrid{flex:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:4px;margin:0 0 8px;padding:2px}
+.chopt{display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 2px!important;min-height:0!important;height:auto;border-radius:8px;background:#0006;border:1px solid transparent}
+.chopt .av{--s:32px}.chopt small{font-size:9.5px;line-height:1.1;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.chopt.on{border-color:var(--gold-hi);background:#d9b25a22}.chopt.on small{color:var(--gold-hi)}
+.chopt:disabled{opacity:.45}.chopt:disabled .av{filter:grayscale(1)}
+.joinchar{display:flex;align-items:center;gap:6px}.joinchar .av{--s:36px}
+.join .chargrid{flex-basis:100%;grid-template-columns:repeat(auto-fill,minmax(58px,1fr))}
+@media(max-width:820px){.seat .plate{padding-left:27px}.seat .plate>.av{--s:24px;left:3px;box-shadow:0 0 0 1.5px var(--gold,#d9b25a)}.seat.me .avme .av{--s:42px}.seat.me{gap:6px}}
+/* ================= TOWN (2026-12-14) =================
+   The walkable town: a full-screen map drawn on a canvas, with a header and a card
+   that pops up when you walk into a door. Colours of the map itself live in TOWN.colors
+   in the town script at the bottom of the page. */
+#town{display:none;position:fixed;inset:0;z-index:30;background:#0b0907;flex-direction:column}
+body.intown #town{display:flex}body.intown{overflow:hidden}
+.thead{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);background:#0e0b08}
+.thead h1{font-size:clamp(18px,3vw,28px);white-space:nowrap;flex:none}.thead .sp{flex:1}
+.thead .tip{font-size:12.5px;color:var(--muted)}
+#tcv{flex:1;min-height:0;width:100%;display:block;touch-action:none;cursor:pointer;outline:none}
+.tcard{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:min(440px,calc(100% - 20px));max-height:min(72dvh,640px);overflow:auto;
+  background:#15110df2;border:1px solid var(--gold-lo);border-radius:14px;padding:14px 16px;box-shadow:0 18px 50px #000c;display:none}
+.tcard.on{display:block}.tcard h2{margin:0 0 4px;font-size:20px}.tcard .note{margin:4px 0}
+.tcard .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.tcard .x{position:absolute;right:8px;top:8px;min-height:32px;padding:0 10px}
+.tcard .req{font-size:13px;color:var(--muted)}
+.tcard table{font-size:13px}.tcard td,.tcard th{padding:4px 4px}
+.swatches{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.sw{width:34px;height:34px;min-height:0!important;padding:0!important;border-radius:50%;border:2px solid #0008;background:var(--c)}
+.sw[aria-pressed=true]{outline:3px solid var(--gold-hi);outline-offset:1px}
+.hats{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:5px;margin:4px 0 8px}
+.hats button{min-height:36px!important;padding:0 6px!important;font-size:12.5px!important}
+.hats button[aria-pressed=true]{background:var(--brass);color:#2a1d05;border-color:#b8962f}
+.tcard .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--gold);margin-top:6px}
+.tailor{display:grid;grid-template-columns:110px 1fr;gap:12px;align-items:start}
+.tailor canvas{width:110px;height:150px;background:radial-gradient(#2a2016,#120d09);border-radius:12px;border:1px solid var(--line)}
+.tcard .chargrid{margin-bottom:4px}
+@media(max-width:480px){header .hbtn{padding:0 9px;font-size:13px}#trules{display:none}.thead{gap:6px;padding:8px}}
+@media(max-width:820px){.thead .tip{display:none}.tailor{grid-template-columns:1fr}.tailor canvas{justify-self:center;width:80px;height:110px}.tcard{bottom:8px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Home poker table</h1>
+    <div class="meta" id="meta">Connecting to the table…</div>
+    <span class="cbadge" id="cbadge"></span><button class="hbtn" id="townbtn">Town</button><button class="hbtn" id="rulesbtn">Rules</button><button class="hbtn" id="menubtn">Menu</button>
+  </header>
+
+  <div class="app">
+    <div class="left">
+  <div class="tablebox" id="tablebox">
+    <div class="rail"></div>
+    <div class="felt" id="felt">
+      <div class="deck" id="deck"><div class="card back" style="width:30px;height:42px"></div></div>
+      <div class="center">
+        <div class="board" id="board"></div>
+        <div class="pot" id="pot"></div>
+        <div class="banner" id="banner"></div>
+        <div class="tm" id="tm"><span id="tmn"></span><div class="bar"><i id="tmb"></i></div></div>
+      </div>
+    </div>
+    <div class="seats" id="seats"></div>
+  </div>
+
+  <section class="panel mine" id="mine">
+    <p class="hint">Loading…</p>
+  </section>
+    </div>
+    <aside class="side" id="side">
+      <section class="panel" id="careerbox"><h2>Your career</h2><p class="note">Loading…</p></section>
+      <section class="panel" id="boardbox"><h2>Scoreboard</h2><p class="note">Loading…</p></section>
+      <section class="panel" id="hostbox"></section>
+      <section class="panel" id="ledgerbox">
+        <h2>Ledger</h2>
+        <div id="ledger"><p class="note">No one is seated yet.</p></div>
+        <p class="note">Play money. Your buy-in comes out of your career bankroll and your chips go back in when you leave. You can only rebuy once you have lost all your chips.</p>
+      </section>
+    </aside>
+  </div>
+</div>
+<div class="modal" id="rulesmodal"><section class="panel">
+  <h2>House rules (as this table plays them)</h2>
+  <ul class="rules" id="rules"></ul>
+  <p class="note">Play fair. Play bold. Have fun.</p>
+  <button id="rulesclose">Close</button>
+</section></div>
+<div id="town" aria-label="Poker Town">
+  <div class="thead"><h1>Poker Town</h1><span class="tip">Walk into a casino's door to play there. The Tailor changes your look.</span><span class="sp"></span>
+    <span class="cbadge" id="tbadge"></span><button class="hbtn" id="tback">Casinos</button><button class="hbtn" id="trules">Rules</button></div>
+  <canvas id="tcv" tabindex="0" aria-label="Town map. Use the arrow keys to walk, or tap where to go."></canvas>
+  <div class="tcard" id="tcard" role="dialog" aria-live="polite"></div>
+</div>
+<div id="fx"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ENGINE START ===========================================================
+   Pure game logic, no screen code. Easy places to change things are in CONFIG. */
+const CONFIG = {
+  // Chip values are BASE values (the house 5/10/25/50/100 chips). Each casino multiplies
+  // them by its "scale": scale 1 = 5..100, scale 100 = 500..10k.
+  chips: [ // biggest first
+    {key:'k', name:'Black', value:100, color:'#1c1c1e', edge:'#e9e4d8'},
+    {key:'b', name:'Blue',  value:50,  color:'#1f5fbf', edge:'#ffffff'},
+    {key:'g', name:'Green', value:25,  color:'#1e8a4c', edge:'#ffffff'},
+    {key:'r', name:'Red',   value:10,  color:'#c62a2a', edge:'#ffffff'},
+    {key:'w', name:'White', value:5,   color:'#ffffff', edge:'#8a8f98'},
+  ],
+  blinds: [[5,10],[10,20],[25,50],[50,100]], // base blinds, times the casino's scale
+  startingStack: {k:5, b:4, g:6, r:10, w:10}, // = 1,000 base, times the casino's scale (the buy-in). 1 chip = £1
+  maxSeats: 9,
+  decks: 2, // decks shuffled together each hand (2 = 104 cards, eight of every rank)
+
+  // CASINOS: where you can play. To unlock one you need its level AND that much money in your bankroll.
+  // Buy-in = 1,000 x scale. xp = experience multiplier for hands played there.
+  casinos: [
+    {name:'The Back Room',        scale:1,    level:1,  bankroll:1000,    xp:1,   felt:'THE BACK ROOM', blurb:'A smoky card table behind the bar.'},
+    {name:'Riverside Card Club',  scale:5,    level:3,  bankroll:15000,   xp:1.5, felt:'RIVERSIDE',     blurb:'A proper card room with regulars.'},
+    {name:'The Grand Casino',     scale:25,   level:5,  bankroll:60000,   xp:2,   felt:'THE GRAND',     blurb:'Chandeliers, dealers in waistcoats.'},
+    {name:'Riviera Royale',       scale:100,  level:8,  bankroll:250000,  xp:3,   felt:'RIVIERA',       blurb:'Sea views and serious money.'},
+    {name:'Diamond High Roller Suite', scale:1000, level:12, bankroll:2500000, xp:5, felt:'HIGH ROLLER', blurb:'Private room. Million-pound buy-in.'},
+  ],
+  // GAMES: poker variants. The dealer can pick any game their level has unlocked.
+  games: [
+    {key:'holdem', name:"Texas Hold'em", level:1, hole:2, about:'Two cards each, five on the board.'},
+    {key:'short',  name:'Short Deck',     level:3, hole:2, minRank:'6', flushBeatsFull:true, about:'2s to 5s removed. A-6-7-8-9 is a straight. A flush beats a full house.'},
+    {key:'omaha',  name:'Omaha',          level:5, hole:4, useTwo:true, about:'Four cards each. Your hand must use exactly two of them and three from the board.'},
+    {key:'royal',  name:"Royal Hold'em",  level:8, hole:2, minRank:'T', about:'Only 10s to aces. Huge hands every time.'},
+  ],
+  // CAREER: your money and level, saved between visits.
+  career: {
+    startBankroll: 10000,  // what a new player starts with
+    restartBankroll: 10000, // if you go broke you can start again with this (you keep your level)
+    xpPerHand: 10, xpPerWin: 15, // experience for each hand you're dealt into, plus a bonus for winning a pot
+    levels: [0,100,250,500,900,1500,2400,3600,5200,7500,10500,14500,20000,27000,36000,48000], // XP needed for level 1, 2, 3...
+  },
+  // CHARACTERS: the face on your seat that everyone at the table sees. Pick yours in "Your career"
+  // (or when you take a seat). level = career level that unlocks it, emoji = the picture, bg = circle colour.
+  characters: [
+    {key:'rookie',    name:'The Rookie', emoji:'🙂', bg:'#3d6b4f', level:1},
+    {key:'cowboy',    name:'Cowboy',     emoji:'🤠', bg:'#8a5a2b', level:1},
+    {key:'cat',       name:'Lucky Cat',  emoji:'🐱', bg:'#b07a2a', level:1},
+    {key:'fox',       name:'Sly Fox',    emoji:'🦊', bg:'#a4471f', level:1},
+    {key:'frog',      name:'Frog',       emoji:'🐸', bg:'#3f7a2c', level:2},
+    {key:'shark',     name:'Card Shark', emoji:'🦈', bg:'#2a5f86', level:3},
+    {key:'ninja',     name:'Ninja',      emoji:'🥷', bg:'#33333d', level:4},
+    {key:'detective', name:'Detective',  emoji:'🕵️', bg:'#5b4a36', level:5},
+    {key:'wizard',    name:'Wizard',     emoji:'🧙', bg:'#4b3a8a', level:6},
+    {key:'alien',     name:'Alien',      emoji:'👽', bg:'#2f7d6d', level:7},
+    {key:'vampire',   name:'Vampire',    emoji:'🧛', bg:'#6e1c24', level:8},
+    {key:'robot',     name:'Robot',      emoji:'🤖', bg:'#4a5563', level:10},
+    {key:'dragon',    name:'Dragon',     emoji:'🐉', bg:'#1f6b3a', level:12},
+    {key:'king',      name:'The King',   emoji:'🤴', bg:'#8a6a14', level:14},
+  ],
+  scoreboardSize: 20, // how many players the scoreboard lists
+  aiCharacters: ['robot','cat','shark'], // Ace Bot, Lucky Bot, Bluff Bot
+};
+const charOf=k=>CONFIG.characters.find(c=>c.key===k);
+// The casino and game the current table is using (set by useTable before anything runs).
+let SCALE=1,GAME=CONFIG.games[0],DEN=[];
+function useTable(S){const c=CONFIG.casinos[(S&&S.casino)||0]||CONFIG.casinos[0];SCALE=c.scale;GAME=CONFIG.games.find(g=>g.key===(S&&S.game))||CONFIG.games[0];DEN=CONFIG.chips.map(ch=>[ch.key,ch.value*SCALE])}
+useTable(null);
+const UNIT=()=>DEN[DEN.length-1][1]; // smallest chip: every bet is a multiple of this
+const BUYIN=()=>1000*SCALE;
+const blindsAt=i=>(CONFIG.blinds[i]||CONFIG.blinds[0]).map(b=>b*SCALE);
+const levelOf=xp=>{let l=1;CONFIG.career.levels.forEach((t,i)=>{if(xp>=t)l=i+1});return l};
+const RANKS='23456789TJQKA';
+const HANDS=['High card','Pair','Two pair','Three of a kind','Straight','Flush','Full house','Four of a kind','Straight flush','Five of a kind'];
+// Short number format: 500 -> 500, 5000 -> 5k, 99500 -> 99.5k, 1000000 -> 1m
+const fmt=n=>{const a=Math.abs(n),t=x=>String(+x.toFixed(3));return (n<0?'-':'')+(a>=1e6?t(a/1e6)+'m':a>=1000?t(a/1000)+'k':String(a))};
+const BETTING=['preflop','flop','turn','river'];
+const val=st=>DEN.reduce((a,[k,v])=>a+((st&&st[k])||0)*v,0);
+const count=st=>DEN.reduce((a,[k])=>a+((st&&st[k])||0),0);
+function emptyStack(){return Object.fromEntries(DEN.map(([k])=>[k,0]))}
+function greedy(st,rem){const t={};for(const [k,v] of DEN){const n=Math.min(st[k]||0,Math.floor(rem/v));if(n){st[k]-=n;t[k]=n;rem-=n*v}}return [t,rem]}
+function change(v){let rem=v;const out={};for(const [k,d] of DEN){if(d>=v)continue;const n=Math.floor(rem/d);if(n){out[k]=n;rem-=n*d}}return out}
+// Swap one chip DOWN into chips of a chosen smaller value (any leftover is made up with smaller chips).
+function breakTo(st,from,to){const v=DEN.find(d=>d[0]===from)[1],d=DEN.find(x=>x[0]===to);if(!d||d[1]>=v||!(st[from]>0))return false;
+  st[from]--;const n=Math.floor(v/d[1]);st[to]=(st[to]||0)+n;let rem=v-n*d[1];
+  for(const [k,dv] of DEN){const m=Math.floor(rem/dv);if(m){st[k]=(st[k]||0)+m;rem-=m*dv}}return true}
+function breakChip(st,key){const v=DEN.find(d=>d[0]===key)[1];if(!(st[key]>0)||v===DEN[DEN.length-1][1])return false;st[key]--;const c=change(v);for(const k in c)st[k]=(st[k]||0)+c[k];return true}
+// Pay an amount from a stack using the largest chips first (the house chip rule),
+// breaking a bigger chip into change only when the exact amount can't be made.
+function payFrom(stack,amt){
+  const st={...emptyStack(),...stack},paid={};let rem=amt,swaps=0;
+  for(let g=0;rem>0&&g<60;g++){
+    const [t,r]=greedy(st,rem);for(const k in t)paid[k]=(paid[k]||0)+t[k];rem=r;
+    if(rem>0){const big=[...DEN].reverse().find(([k,v])=>(st[k]||0)>0&&v>rem);if(!big)break;breakChip(st,big[0]);swaps++}
+  }
+  return {stack:st,paid,swaps,short:rem};
+}
+function addTo(stack,amt){const st={...emptyStack(),...stack};for(const [k,v] of DEN){const n=Math.floor(amt/v);st[k]+=n;amt-=n*v}return st}
+function subStack(a,b){const st={...emptyStack(),...a};for(const k in b){st[k]-=b[k];if(st[k]<0)return null}return st}
+// The swap rule applied to a bet built by clicking: if the same total can be paid with
+// fewer, bigger chips from the stack, use those instead.
+function applySwapRule(stack,pile){const amt=val(pile);const [t,r]=greedy({...stack},amt);return (r===0&&count(t)<count(pile))?t:pile}
+
+function newDeck(rand){const d=[],lo=RANKS.indexOf(GAME.minRank||'2');for(let n=0;n<CONFIG.decks;n++)for(const r of RANKS.slice(lo))for(const s of 'shdc')d.push(r+s);for(let i=d.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[d[i],d[j]]=[d[j],d[i]]}return d}
+function score5(cs){
+  const rs=cs.map(c=>RANKS.indexOf(c[0])).sort((a,b)=>b-a);
+  const flush=cs.every(c=>c[1]===cs[0][1]);
+  const cnt={};rs.forEach(r=>cnt[r]=(cnt[r]||0)+1);
+  const gs=Object.entries(cnt).map(([r,n])=>[n,+r]).sort((a,b)=>b[0]-a[0]||b[1]-a[1]);
+  const u=[...new Set(rs)];let sh=-1;
+  const m=RANKS.indexOf(GAME.minRank||'2');if(u.length===5){if(u[0]-u[4]===4)sh=u[0];else if(u.join()===[12,m+3,m+2,m+1,m].join())sh=m+3}
+  let cat,tb;
+  if(gs[0][0]===5){cat=9;tb=[gs[0][1]]}else if(sh>=0&&flush){cat=8;tb=[sh]}else if(gs[0][0]===4){cat=7;tb=gs.map(g=>g[1])}
+  else if(gs[0][0]===3&&gs[1][0]===2){cat=6;tb=gs.map(g=>g[1])}else if(flush){cat=5;tb=rs}
+  else if(sh>=0){cat=4;tb=[sh]}else if(gs[0][0]===3){cat=3;tb=gs.map(g=>g[1])}
+  else if(gs[0][0]===2&&gs[1][0]===2){cat=2;tb=gs.map(g=>g[1])}else if(gs[0][0]===2){cat=1;tb=gs.map(g=>g[1])}
+  else{cat=0;tb=rs}
+  let s=GAME.flushBeatsFull&&(cat===5||cat===6)?11-cat:cat; // short deck: flush beats full house
+  for(let i=0;i<5;i++)s=s*13+(tb[i]||0);return {score:s,cat,tb,cards:cs};
+}
+function best7(cards){let best=null;const n=cards.length;
+  for(let a=0;a<n;a++)for(let b=a+1;b<n;b++){const five=cards.filter((_,i)=>i!==a&&i!==b);if(five.length!==5)continue;const r=score5(five);if(!best||r.score>best.score)best=r}
+  if(!best)best=score5(cards);return {score:best.score,cat:best.cat,name:HANDS[best.cat],detail:describe(best),five:showFive(best)}}
+function bestFor(hole,board){if(!GAME.useTwo||board.length<3)return best7([...hole,...board]);let best=null;
+  for(let a=0;a<hole.length;a++)for(let b=a+1;b<hole.length;b++)for(let x=0;x<board.length;x++)for(let y=x+1;y<board.length;y++)for(let z=y+1;z<board.length;z++){
+    const r=score5([hole[a],hole[b],board[x],board[y],board[z]]);if(!best||r.score>best.score)best=r}
+  return {score:best.score,cat:best.cat,name:HANDS[best.cat],detail:describe(best),five:showFive(best)}}
+function showFive(b){const SU={s:'♠',h:'♥',d:'♦',c:'♣'};return [...b.cards].sort((x,y)=>RANKS.indexOf(y[0])-RANKS.indexOf(x[0])).map(c=>(c[0]==='T'?'10':c[0])+SU[c[1]]).join(' ')}
+// Plain-English description of a hand, with the kicker that decides ties.
+function describe(b){const R_=i=>'23456789TJQKA'[i].replace('T','10'),t=b.tb,k=i=>' with '+R_(t[i])+' kicker';
+  switch(b.cat){case 0:return R_(t[0])+' high';case 1:return 'Pair of '+R_(t[0])+'s, kickers '+[1,2,3].map(i=>R_(t[i])).join(' ');case 2:return 'Two pair, '+R_(t[0])+'s and '+R_(t[1])+'s'+k(2);
+  case 3:return 'Three '+R_(t[0])+'s'+k(1);case 4:return 'Straight, '+R_(t[0])+' high';case 5:return 'Flush, '+R_(t[0])+' high';
+  case 6:return 'Full house, '+R_(t[0])+'s over '+R_(t[1])+'s';case 7:return 'Four '+R_(t[0])+'s'+k(1);case 9:return 'Five '+R_(t[0])+'s (five of a kind!)';default:return 'Straight flush, '+R_(t[0])+' high'}}
+
+const P=(S,id)=>S.players.find(p=>p.id===id);
+const inHand=p=>p.status==='active'||p.status==='allin';
+const canAct=p=>p.status==='active';
+function orderAfter(S,id,pred){const ps=S.players,i=ps.findIndex(p=>p.id===id),out=[];for(let k=1;k<=ps.length;k++){const p=ps[(i+k+ps.length)%ps.length];if(pred(p))out.push(p.id)}return out}
+function log(S,msg){S.log=[...(S.log||[]),msg].slice(-40)}
+function newTable(hostId,casino,game){useTable({casino,game});return {v:2,tableId:Date.now().toString(36)+Math.random().toString(36).slice(2,6),casino,game,hostId,level:0,blinds:blindsAt(0),handNo:0,step:0,stage:'idle',players:[],left:[],dealerId:null,board:[],queue:[],toAct:null,currentBet:0,betMade:false,allinOrder:[],showOrder:[],results:[],log:['Table opened.'],startStacks:{}}}
+
+// Bring seat sign-ups into the table state. Leaving and rebuys only happen between hands.
+function syncSeats(S,seats,between){
+  for(const id in seats){const s=seats[id];let p=P(S,id);
+    if(!p&&!s.leave&&S.players.length<CONFIG.maxSeats){
+      p={id,name:String(s.name||'Player').slice(0,20),char:charOf(s.char)?s.char:null,chips:{...CONFIG.startingStack},buyins:1,rebuysDone:s.rebuys||0,changeDone:s.change?s.change.id:null,status:'out',bet:0,total:0,shown:null,hand:null,enc:null};
+      S.players.push(p);log(S,p.name+' sat down with '+fmt(BUYIN())+' chips.');}
+    if(!p)continue;
+    if(s.name&&p.name!==String(s.name).slice(0,20))p.name=String(s.name).slice(0,20);
+    if(s.lvl&&p.lvl!==s.lvl)p.lvl=s.lvl;
+    if(s.char&&p.char!==s.char&&charOf(s.char))p.char=s.char;
+    if(s.change&&s.change.id!==p.changeDone){p.changeDone=s.change.id;if(breakTo(p.chips,s.change.key,s.change.to))log(S,p.name+' swapped a '+DEN.find(d=>d[0]===s.change.key)[1]+' chip down to '+DEN.find(d=>d[0]===s.change.to)[1]+'s.')}
+    if(between&&(s.rebuys||0)>p.rebuysDone){ // a rebuy only counts when the player has lost all their chips
+      if(val(p.chips)===0){p.rebuysDone++;p.buyins++;for(const k in CONFIG.startingStack)p.chips[k]=(p.chips[k]||0)+CONFIG.startingStack[k];log(S,p.name+' bought in again (now '+p.buyins+' buy-ins).')}
+      p.rebuysDone=s.rebuys}
+  }
+  if(between){for(const p of S.players)if(p.ai&&val(p.chips)===0){p.chips={...CONFIG.startingStack};p.buyins++;log(S,p.name+' rebought.')}
+  S.players=S.players.filter(p=>{const s=seats[p.id];if(p.ai||(s&&!s.leave))return true;
+    S.left=[...(S.left||[]),{id:p.id,name:p.name,buyins:p.buyins,chips:val(p.chips)}];log(S,p.name+' left the table with '+val(p.chips)+' chips.');return false})}
+}
+function eligible(p){return val(p.chips)>0}
+const AI_NAMES=['Ace Bot','Lucky Bot','Bluff Bot'];
+function addAIs(S,n){let added=0;for(let i=0;i<AI_NAMES.length&&added<n;i++){const id='ai'+(i+1);if(P(S,id)||S.players.length>=CONFIG.maxSeats)continue;
+  S.players.push({id,ai:true,name:AI_NAMES[i],char:CONFIG.aiCharacters[i]||null,chips:{...CONFIG.startingStack},buyins:1,rebuysDone:0,changeDone:null,status:'out',bet:0,total:0,shown:null,hand:null,enc:null});log(S,AI_NAMES[i]+' (computer) sat down.');added++}}
+function removeAIs(S){const gone=S.players.filter(p=>p.ai);for(const p of gone){S.left=[...(S.left||[]),{name:p.name,buyins:p.buyins,chips:val(p.chips)}]}S.players=S.players.filter(p=>!p.ai)}
+// The computer players: a simple, slightly random strategy based on hand strength.
+function aiDecide(S,D,p){
+  const h=D.hole[p.id],need=S.currentBet-p.bet,have=val(p.chips),bb=S.blinds[1],r=Math.random();
+  const rk=c=>RANKS.indexOf(c[0]);let st;
+  if(S.board.length===0){st=0;for(let i=0;i<h.length;i++)for(let j=i+1;j<h.length;j++){const a=Math.max(rk(h[i]),rk(h[j])),b=Math.min(rk(h[i]),rk(h[j]));
+    st=Math.max(st,a===b?.55+a/12*.4:(a+b)/24*.55+(h[i][1]===h[j][1]?.08:0)+(a-b<=2?.05:0))}}
+  else{const cat=bestFor(h,S.board).cat;
+    st=[.2,.5,.7,.8,.88,.9,.95,.98,1,1][cat]}
+  st+=(r-.5)*.25;
+  if(need>0){
+    if(need>=have)return st>.5?{type:'put',amount:have}:{type:'fold'};
+    if(need<=bb&&st>.2)return {type:'put',amount:need};
+    if(st<.3||(need>have*.4&&st<.55))return {type:'fold'};
+    return {type:'put',amount:need};
+  }
+  if(!S.betMade&&st>.62&&Math.random()<.7){const b=Math.min(have,bb*(2+Math.floor(Math.random()*3)));return {type:'put',amount:b}}
+  return {type:'check'};
+}
+function startHand(S,rand){
+  const el=S.players.filter(eligible);
+  if(el.length<2)return 'Need at least two players with chips.';
+  S.handNo++;S.blinds=blindsAt(S.level);S.board=[];S.results=[];S.showOrder=[];S.allinOrder=[];S.startStacks={};
+  for(const p of S.players){S.startStacks[p.id]={...p.chips};p.status=eligible(p)?'active':'out';p.bet=0;p.total=0;p.shown=null;p.hand=null;p.enc=null}
+  const dIdx=S.dealerId&&P(S,S.dealerId)?S.dealerId:S.players[S.players.length-1].id;
+  S.dealerId=orderAfter(S,dIdx,eligible)[0];
+  const ord=orderAfter(S,S.dealerId,eligible); // first = left of dealer, last = dealer
+  const sb=el.length===2?S.dealerId:ord[0], bb=el.length===2?ord[0]:ord[1];
+  S.sbId=sb;S.bbId=bb;
+  const deck=newDeck(rand),hole={};let i=0;
+  for(const id of ord){hole[id]=[];for(let k=0;k<(GAME.hole||2);k++)hole[id].push(deck[i++])}
+  const D={hand:S.handNo,deck,ptr:i,hole};
+  log(S,'Hand '+S.handNo+': blinds '+S.blinds[0]+'/'+S.blinds[1]+'.');
+  put(S,sb,S.blinds[0]);put(S,bb,S.blinds[1]);for(const id of S.allinOrder)log(S,P(S,id).name+' is all-in on the blind.');
+  S.currentBet=Math.max(...S.players.map(p=>p.bet));S.betMade=true;S.stage='preflop';
+  S.queue=orderAfter(S,bb,canAct);
+  S.step++;
+  if(!S.queue.length)endStage(S,D);else S.toAct=S.queue[0];
+  return D;
+}
+function put(S,id,amt,pile){const p=P(S,id);const have=val(p.chips);amt=Math.min(amt,have);
+  let rest=pile&&val(pile)===amt?subStack(p.chips,pile):null;
+  if(!rest)rest=payFrom(p.chips,amt).stack;
+  p.chips=rest;p.bet+=amt;p.total+=amt;
+  if(val(p.chips)===0&&p.status==='active'){p.status='allin';S.allinOrder=[...S.allinOrder,id]}
+  return amt}
+// One action from the player whose turn it is. Returns false if not allowed.
+function act(S,D,id,a){
+  if(!BETTING.includes(S.stage)||S.toAct!==id)return false;
+  const p=P(S,id),need=S.currentBet-p.bet,have=val(p.chips),bb=S.blinds[1];
+  let raised=false;
+  if(a.type==='fold'){p.status='folded';p.shown=D.hole[id];log(S,p.name+' folds and shows '+p.shown.join(' ')+'.')}
+  else if(a.type==='check'){if(need!==0)return false;log(S,p.name+' checks.')}
+  else if(a.type==='put'){const amt=Math.round(+a.amount||0);
+    if(amt<=0||amt%UNIT()||amt>have)return false;
+    if(amt===have){put(S,id,amt,a.pile);log(S,p.name+' goes all-in for '+amt+'.');if(p.bet>S.currentBet){S.currentBet=p.bet;S.betMade=true;raised=true}}
+    else if(need>0&&amt===need){put(S,id,amt,a.pile);log(S,p.name+' calls '+amt+'.')}
+    else if(need===0&&!S.betMade&&amt>=bb){put(S,id,amt,a.pile);S.currentBet=p.bet;S.betMade=true;raised=true;log(S,p.name+' bets '+amt+'.')}
+    else return false;
+  } else return false;
+  S.queue=raised?orderAfter(S,id,q=>canAct(q)&&q.bet<S.currentBet):S.queue.filter(q=>q!==id);
+  advance(S,D);return true;
+}
+function advance(S,D){
+  S.step++;
+  const live=S.players.filter(inHand);
+  if(live.length===1){winAll(S,live[0]);return}
+  S.queue=S.queue.filter(id=>{const q=P(S,id);return q&&canAct(q)});
+  if(!S.queue.length)endStage(S,D);else S.toAct=S.queue[0];
+}
+function dealBoard(S,D,n){for(let k=0;k<n&&S.board.length<5;k++)S.board=[...S.board,D.deck[D.ptr+S.board.length]]}
+function endStage(S,D){
+  for(const p of S.players)p.bet=0;S.currentBet=0;S.betMade=false;S.queue=[];S.toAct=null;
+  const actives=S.players.filter(canAct),allin=S.players.some(p=>p.status==='allin');
+  if(allin||actives.length<2){dealBoard(S,D,5);if(allin)log(S,'All-in: every remaining card is revealed.');showdown(S,D);return}
+  if(S.stage==='river'){showdown(S,D);return}
+  S.stage=S.stage==='preflop'?'flop':S.stage==='flop'?'turn':'river';
+  dealBoard(S,D,S.stage==='flop'?3:1);
+  log(S,S.stage[0].toUpperCase()+S.stage.slice(1)+': '+S.board.join(' ')+'.');
+  S.queue=orderAfter(S,S.dealerId,canAct);S.toAct=S.queue[0];
+}
+function winAll(S,w){const pot=S.players.reduce((a,p)=>a+p.total,0);
+  w.chips=addTo(w.chips,pot);for(const p of S.players)p.bet=0;
+  S.results=[{id:w.id,won:pot,hand:null}];S.stage='done';S.toAct=null;S.queue=[];S.currentBet=0;
+  log(S,w.name+' wins '+pot+' (everyone else folded).')}
+function buildPots(players){
+  const c=players.map(p=>({id:p.id,amt:p.total,live:inHand(p)}));const pots=[];
+  while(c.some(x=>x.amt>0)){
+    const la=c.filter(x=>x.live&&x.amt>0).map(x=>x.amt);
+    if(!la.length){const rest=c.reduce((a,x)=>a+x.amt,0);if(pots.length)pots[pots.length-1].amount+=rest;c.forEach(x=>x.amt=0);break}
+    const lvl=Math.min(...la);let amount=0;const elig=[];
+    for(const x of c){const t=Math.min(x.amt,lvl);amount+=t;x.amt-=t;if(x.live&&t===lvl)elig.push(x.id)}
+    pots.push({amount,elig});
+  }
+  return pots;
+}
+function showdown(S,D){
+  const live=S.players.filter(inHand);
+  for(const p of live){p.shown=D.hole[p.id];{const b=bestFor(p.shown,S.board);p.hand=b.detail;p.five=b.five;p.handCat=b.cat;p.handName=b.name}}
+  const rest=orderAfter(S,S.dealerId,inHand).filter(id=>!S.allinOrder.includes(id));
+  S.showOrder=[...S.allinOrder.filter(id=>inHand(P(S,id))),...rest];
+  const won={},order=orderAfter(S,S.dealerId,()=>true);
+  for(const pot of buildPots(S.players)){
+    const sc=pot.elig.map(id=>({id,s:bestFor(D.hole[id],S.board).score}));
+    const top=Math.max(...sc.map(x=>x.s));const ws=order.filter(id=>sc.some(x=>x.id===id&&x.s===top));
+    const share=Math.floor(pot.amount/ws.length/UNIT())*UNIT();let extra=pot.amount-share*ws.length;
+    for(const id of ws){let g=share;if(extra>0){const e=Math.min(UNIT(),extra);g+=e;extra-=e}won[id]=(won[id]||0)+g}
+  }
+  S.results=[];
+  for(const id in won){const p=P(S,id);p.chips=addTo(p.chips,won[id]);const net=won[id]-p.total;
+    const rival=live.filter(q=>q.id!==id&&q.handCat===p.handCat).sort((a,b)=>bestFor(D.hole[b.id],S.board).score-bestFor(D.hole[a.id],S.board).score)[0];
+    S.results.push({id,won:won[id],hand:p.hand,five:p.five,beat:rival?rival.name+"'s "+rival.hand+' ['+rival.five+']':null});if(net>0||won[id]>0)log(S,p.name+' wins '+won[id]+' with '+p.hand+' ['+p.five+']'+(rival?' (beat '+rival.name+"'s "+rival.hand+' ['+rival.five+'])':'')+'.')}
+  S.stage='showdown';S.toAct=null;S.queue=[];
+}
+function cancelHand(S){for(const p of S.players){if(S.startStacks&&S.startStacks[p.id])p.chips={...S.startStacks[p.id]};p.bet=0;p.total=0;p.status='out';p.shown=null;p.enc=null;p.hand=null}
+  S.stage='idle';S.board=[];S.queue=[];S.toAct=null;S.results=[];S.currentBet=0;S.step++;log(S,'Hand '+S.handNo+' was cancelled and all bets returned.')}
+/* ENGINE END */
+</script>
+
+<script>
+{
+/* ================= APP: screen, animations and syncing ================= */
+const FLY_MS=520;
+// TURN TIMER: seconds each player gets to act. When it runs out the dealer page plays the default
+// action for them: check if checking is free, otherwise fold.
+const TURN_SECONDS=10;
+// After a hand ends the dealer page deals the next one automatically after this many seconds.
+const DEAL_SECONDS=30;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SUIT={s:'♠',h:'♥',d:'♦',c:'♣'};
+const rand=()=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]/4294967296};
+const clone=o=>JSON.parse(JSON.stringify(o));
+const money=x=>(x<0?'−':'')+'£'+Math.abs(Math.round(x)).toLocaleString('en-GB');
+let db=null,user=null,me=null,canWrite=null,keys=null,S=null,prev=null,seats={},D=null,myCards=null,myCardsHand=-1,pile={},stateSeen=false,armed='';
+
+// chip colours from CONFIG
+document.head.insertAdjacentHTML('beforeend','<style>'+CONFIG.chips.map(c=>`.chip.c-${c.key}{--c:${c.color};--e:${c.edge}}`).join('')+'</style>');
+function renderRules(){const cas=CONFIG.casinos[S?S.casino:0];$('rules').innerHTML=[
+  (S?'Casino: '+cas.name+'. Game: '+GAME.name+' ('+GAME.about+') ':'')+'Chips here: '+CONFIG.chips.map((c,i)=>c.name+' '+fmt(DEN[i][1])).join(', ')+'.',
+  'Blinds go up in levels: '+CONFIG.blinds.map((b,i)=>blindsAt(i).map(fmt).join('/')).join(', ')+'. The dealer picks the level.',
+  'Before the flop you must match the big blind to see the flop (call or fold; no raising, except going all-in).',
+  'Folding shows your cards to the whole table.',
+  'One betting round per stage (flop, turn, river): the first bet sets the price, then everyone else calls or folds once. No re-raises, except an all-in.',
+  'Chip rule: if your bet could be made with a bigger chip you hold, the table swaps it for you. To swap a chip down, use the small → buttons under it (you can only swap to a smaller chip), or press Call and the table makes change.',
+  'All-in: press All-in (next to your chips) on your turn to bet everything you have. Everyone else must call or fold, then all remaining cards are dealt face up and the all-in player shows first.',
+  'Turn timer: you have '+TURN_SECONDS+' seconds to act. If it runs out you automatically check (if it\'s free) or fold. The next hand is dealt automatically '+DEAL_SECONDS+' seconds after a hand ends.',
+  'Two 52-card decks are shuffled together each hand (104 cards, eight of every rank), so five of a kind is possible and beats a straight flush.',
+  'Buy-in: '+money(BUYIN())+' from your bankroll at this casino (1 chip = £1). Rebuy only once you have lost all your chips. Leaving the table puts your chips back in your bankroll. Play money only.',
+  'Career: you start with '+money(CONFIG.career.startBankroll)+'. Every hand you play earns XP ('+CONFIG.career.xpPerHand+', plus '+CONFIG.career.xpPerWin+' if you win a pot, multiplied at bigger casinos). Levels unlock new games; casinos need a level AND enough money in your bankroll. Go broke and you can start again with '+money(CONFIG.career.restartBankroll)+', keeping your level.',
+  'Characters: everyone at the table sees each player\'s character on their seat. Pick yours under Your career (or when you take a seat). New characters unlock as you level up.',
+  'Town: walk your character around Poker Town and go through a casino\'s door to open or join a table there. Locked casinos stay shut until you have the level and bankroll. The Tailor changes your clothes and hat (more hats unlock as you level up), and the Hall of Fame shows the richest players.',
+  'Scoreboard: every player\'s level and cash (bankroll plus chips at a table) is on the scoreboard in the side panel. Sort it by cash or by level.',
+  'Unlocks: '+unlockList()
+].map(t=>'<li>'+esc(t)+'</li>').join('')}
+function unlockList(){const lv=[...new Set([...CONFIG.games,...CONFIG.casinos,...CONFIG.characters].map(x=>x.level))].sort((a,b)=>a-b);
+  return lv.map(l=>'Level '+l+': '+[...CONFIG.games.filter(g=>g.level===l).map(g=>g.name),...CONFIG.casinos.filter(c=>c.level===l).map(c=>c.name+' (needs '+money(c.bankroll)+')'),...CONFIG.characters.filter(c=>c.level===l).map(c=>c.emoji+' '+c.name)].join(', ')).join(' · ')}
+
+const tgl=c=>document.body.classList.toggle(c);
+$('rulesbtn').onclick=()=>{renderRules();document.body.classList.add('rules')};$('rulesclose').onclick=()=>document.body.classList.remove('rules');
+$('rulesmodal').onclick=e=>{if(e.target===$('rulesmodal'))document.body.classList.remove('rules')};
+$('menubtn').onclick=()=>tgl('menu');
+// A seat's character: a round portrait (falls back to the player's first letter).
+function avatarHTML(k,name,cls=''){const c=charOf(k);return c?`<span class="av ${cls}" style="--bg:${c.bg}" role="img" aria-label="${esc(c.name)}" title="${esc(c.name)}">${c.emoji}</span>`:`<span class="av ${cls}" style="--bg:#4a3d2e" aria-hidden="true">${esc(String(name||'?').slice(0,1).toUpperCase())}</span>`}
+const chipHTML=(k,cls='')=>`<span class="chip c-${k} ${cls}"></span>`;
+const cardHTML=(c,cls='')=>c?`<div class="card ${'hd'.includes(c[1])?'red':''} ${cls}"><b>${c[0]==='T'?'10':esc(c[0])}</b><i>${SUIT[c[1]]||''}</i></div>`:`<div class="card back ${cls}"></div>`;
+function stackChips(amt,max=8){const st=addTo({},amt),out=[];for(const [k] of DEN)for(let i=0;i<st[k]&&out.length<max;i++)out.push(chipHTML(k,'sm'));return out.join('')}
+function toast(t){const el=$('toast');el.textContent=t;clearTimeout(toast.t);toast.t=setTimeout(()=>el.textContent='',3200)}
+function nm(id){const p=S&&P(S,id);return p?p.name:'Someone'}
+
+/* ---------- animation helper: fly a ghost element from one box to another ---------- */
+function fly(from,to,html,delay=0){
+  if(!from||!to||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const el=document.createElement('div');el.innerHTML=html;$('fx').appendChild(el);
+  const w=el.offsetWidth,h=el.offsetHeight;
+  const fx=from.left+from.width/2-w/2,fy=from.top+from.height/2-h/2,tx=to.left+to.width/2-w/2,ty=to.top+to.height/2-h/2;
+  el.style.transform=`translate(${fx}px,${fy}px)`;el.style.opacity='0';
+  setTimeout(()=>{el.style.opacity='1';requestAnimationFrame(()=>{el.style.transform=`translate(${tx}px,${ty}px)`})},delay);
+  setTimeout(()=>el.remove(),delay+FLY_MS+80);
+}
+const rect=sel=>{const e=typeof sel==='string'?document.querySelector(sel):sel;return e?e.getBoundingClientRect():null};
+
+/* ---------- rendering ---------- */
+function render(){
+  const before={bets:{},pot:rect('#pot'),deck:rect('#deck'),tray:{}};
+  document.querySelectorAll('.seat').forEach(s=>before.bets[s.dataset.id]=rect(s.querySelector('.bet'))||rect(s));
+  useTable(S);renderMeta();setClock();renderTable();renderMine();renderHost();renderLedger();renderCareer();renderBoard();renderLog();
+  animate(before);prev=S?clone(S):null;
+}
+let clk={key:'',t0:0};
+const dealWaiting=()=>S&&S.handNo&&['showdown','done'].includes(S.stage)&&S.players.filter(p=>eligible(p)||p.ai).length>=2;
+function setClock(){const key=S&&S.dlKey&&S.toAct&&BETTING.includes(S.stage)?S.dlKey:dealWaiting()?'deal'+S.handNo:'';if(key!==clk.key)clk={key,t0:Date.now(),total:key.startsWith('deal')?DEAL_SECONDS:TURN_SECONDS};tickClock()}
+function tickClock(){const el=$('tm');if(!el)return;if(!clk.key){el.style.visibility='hidden';return}
+  const T_=clk.total,left=Math.max(0,T_*1000-(Date.now()-clk.t0)),sec=Math.ceil(left/1000),mine=S.toAct===me,p=P(S,S.toAct);
+  el.style.visibility='visible';el.classList.toggle('low',left<=3000);
+  if(clk.key.startsWith('deal')){$('tmn').textContent='Next hand in '+sec+'s';$('tmb').style.width=(left/(T_*10))+'%';return}
+  $('tmn').textContent=(mine?'You: ':(p?p.name+': ':''))+sec+'s'+(mine?(S.currentBet>(p?p.bet:0)?' · auto-fold':' · auto-check'):'');
+  $('tmb').style.width=(left/(T_*10))+'%'}
+setInterval(()=>{if(S)tickClock()},100);
+function renderMeta(){
+  if(!S){$('meta').innerHTML=db?'<span>No table open: choose a casino below.</span>':'<span>Open this page signed in to Claude to play.</span>';return}
+  const stage={idle:'Waiting for the dealer',preflop:'Before the flop',flop:'Flop',turn:'Turn',river:'River',showdown:'Showdown',done:'Hand over'}[S.stage];
+  $('meta').innerHTML=`<span><b>${esc(CONFIG.casinos[S.casino].name)}</b> · ${esc(GAME.name)}</span><span>Blinds <b>${fmt(S.blinds[0])}/${fmt(S.blinds[1])}</b></span><span>Hand <b>${S.handNo}</b></span><span><b>${esc(stage)}</b></span><span>Dealer page: <b>${esc(nm(S.hostId)===`Someone`?'not seated':nm(S.hostId))}</b></span>`;
+}
+function renderTable(){
+  const board=$('board'),newHand=!prev||prev.handNo!==S?.handNo,prevB=newHand?0:(prev?.board?.length||0);
+  $('felt').dataset.name=S?CONFIG.casinos[S.casino].felt:'HOME POKER';
+  if(!S){$('seats').innerHTML='';board.innerHTML='<div class="slot"></div>'.repeat(5);$('pot').innerHTML='';$('banner').textContent='';return}
+  board.innerHTML=[0,1,2,3,4].map(i=>S.board[i]?cardHTML(S.board[i],i>=prevB?'flip':''):'<div class="slot"></div>').join('');
+  board.querySelectorAll('.flip').forEach((c,i)=>c.style.animationDelay=(i*140)+'ms');
+  const pot=S.players.reduce((a,p)=>a+p.total-p.bet,0);
+  $('pot').innerHTML=pot>0&&BETTING.includes(S.stage)?`<span class="mini">${stackChips(pot,10)}</span><span class="big">${fmt(pot)}</span>`:'';
+  let ban='';
+  if(S.stage==='showdown'||S.stage==='done'){ban=S.results.map(r=>`${nm(r.id)} won ${fmt(r.won)}${r.hand?' with '+r.hand:' (everyone else folded)'}`).join(' · ');
+    const mp=P(S,me);if(mp&&mp.total>0){const got=(S.results.find(r=>r.id===me)||{won:0}).won;if(got<mp.total)ban+=` · You lost ${fmt(mp.total-got)}`}}
+  else if(S.toAct)ban=(S.toAct===me?'Your turn':nm(S.toAct)+' to act')+(S.currentBet?` · ${fmt(S.currentBet)} to call`:'');
+  else if(S.stage==='idle')ban=S.players.length?'Waiting for the dealer to deal':'Take a seat below';
+  $('banner').textContent=ban;
+  const ps=S.players,n=ps.length,mi=Math.max(0,ps.findIndex(p=>p.id===me));
+  $('seats').innerHTML=ps.map((p,i)=>{
+    const a=Math.PI/2+(i-mi)*2*Math.PI/Math.max(n,2),x=50+41*Math.cos(a),y=50+42*Math.sin(a);
+    const showCards=p.status!=='out'&&(BETTING.includes(S.stage)||S.stage==='showdown'||S.stage==='done'||p.shown);
+    let cards='';
+    if(showCards){const c=p.shown||(p.id===me&&myCardsHand===S.handNo?myCards:null),n=c?c.length:(GAME.hole||2);cards=p.status==='out'?'':`<div class="cards n${n}">${Array.from({length:n},(_,k)=>cardHTML(c&&c[k])).join('')}</div>`}
+    const res=S.results.find(r=>r.id===p.id);
+    const st=p.status==='folded'?'Folded':p.status==='allin'?'All-in':p.status==='out'&&S.stage!=='idle'&&BETTING.includes(S.stage)?'Sitting out':(p.handName||p.hand||'');
+    const tags=(p.id===S.dealerId&&S.handNo?'<span class="tag d">D</span>':'')+(BETTING.includes(S.stage)&&p.id===S.sbId?'<span class="tag b">SB</span>':'')+(BETTING.includes(S.stage)&&p.id===S.bbId?'<span class="tag b">BB</span>':'')+(res?`<span class="tag w">+${fmt(res.won)}</span>`:'');
+    return `<div class="seat ${p.id===S.toAct?'turn':''} ${p.status==='folded'?'folded':''} ${y<50?'up':''} ${p.id===me?'me':''}" data-id="${esc(p.id)}" style="--x:${x}%;--y:${y}%">
+      ${p.id===me?`<div class="avme">${avatarHTML(p.char,p.name)}</div>`:''}${cards}<div class="plate">${avatarHTML(p.char,p.name)}<div class="nm">${esc(p.name)}${p.id===me?' (you)':''}${tags}</div>
+      <div class="st">${fmt(val(p.chips))} chips${p.lvl?' · Lv '+p.lvl:''}${st?' · '+esc(st):''}</div></div>
+      ${p.bet>0?`<div class="bet"><span class="mini">${stackChips(p.bet,5)}</span>${fmt(p.bet)}</div>`:''}</div>`}).join('');
+}
+function myPlayer(){return S&&P(S,me)}
+function renderMine(){
+  const box=$('mine');
+  if(!db){box.innerHTML='<p class="hint">This page needs you to be signed in to Claude, and the owner to share it with you, before you can play.</p>';return}
+  box.classList.toggle('lobbymode',!S);
+  if(!S){const lv=myLevel();
+    box.innerHTML=`<div class="lobby"><p class="note" style="margin:0">No table is open. Pick a casino to open one: you'll run the dealer page, so keep that tab open while you play.</p><div class="casinos">${CONFIG.casinos.map((c,i)=>{const ok=career&&unlocked(c),bl=CONFIG.blinds.map(b=>b.map(x=>x*c.scale));
+      return `<div class="casino ${ok?'':'locked'}"><b>${esc(c.name)}</b><span class="note">${esc(c.blurb)}</span><span>Buy-in <b>${money(1000*c.scale)}</b> · blinds ${fmt(bl[0][0])}/${fmt(bl[0][1])} to ${fmt(bl[bl.length-1][0])}/${fmt(bl[bl.length-1][1])}</span>
+      <span class="req">${lv>=c.level?'✓':'🔒'} Level ${c.level} · ${career&&career.bank>=c.bankroll?'✓':'🔒'} ${money(c.bankroll)} bankroll</span><button class="go" data-open="${i}" ${ok?'':'disabled'}>Open a table here</button></div>`}).join('')}</div></div>`;
+    box.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openTable(+b.dataset.open));return}
+  const p=myPlayer(),seat=seats[me];
+  if(!p){
+    if(canWrite===false){box.innerHTML='<p class="hint">You can watch, but your access is view-only. Ask the owner to share the page with you with permission to interact.</p>';return}
+    const cas=CONFIG.casinos[S.casino],why=!career?'Loading your career…':myLevel()<cas.level?`You need level ${cas.level} to play at ${cas.name} (you're level ${myLevel()}).`:career.bank<cas.bankroll?`You need ${money(cas.bankroll)} in your bankroll to sit at ${cas.name} (you have ${money(career.bank)}).`:'';
+    if(why){box.innerHTML=`<p class="hint" style="display:block">${esc(why)} The dealer can close this table and open one at a casino everyone has unlocked.</p>`;return}
+    box.innerHTML=`<form class="join" id="jf"><span class="joinchar">${avatarHTML(myChar())}<button type="button" class="chbtn" id="jchar">${picking==='join'?'Done':'Character'}</button></span><label for="nick">Your name at the table</label><input id="nick" maxlength="20" required value="${esc(seat?.name||career?.name||'')}" autocomplete="nickname"><button class="go">Take a seat for ${money(BUYIN())}</button></form>${seat&&!seat.leave?'<p class="hint">Waiting for the dealer page to seat you…</p>':''}${picking==='join'?charGrid():''}`;
+    $('jf').onsubmit=e=>{e.preventDefault();join($('nick').value.trim())};$('jchar').onclick=()=>{picking=picking==='join'?'':'join';renderMine()};wireGrid(box);return;
+  }
+  const myTurn=S.toAct===me&&BETTING.includes(S.stage);
+  const have=val(p.chips),need=Math.max(0,S.currentBet-p.bet),bb=S.blinds[1];
+  // keep the pending bet valid against the real stack
+  if(!myTurn||!subStack(p.chips,pile))pile={};
+  const avail=subStack(p.chips,pile)||p.chips,amt=val(pile);
+  const cards=(myCardsHand===S.handNo&&myCards)?myCards:null;
+  const inThis=p.status==='active'||p.status==='allin'||p.status==='folded';
+  const tray=DEN.map(([k,v],i)=>{const n=avail[k]||0;return `<div style="display:flex;flex-direction:column;align-items:center;gap:4px">
+    <button class="chipcol" data-k="${k}" ${!myTurn||!n?'disabled':''} aria-label="Add a ${fmt(v)} chip to your bet"><span class="pile">${Array.from({length:Math.min(n,8)},()=>chipHTML(k)).join('')}</span><small>${fmt(v)} × ${n}</small></button>
+    ${i<DEN.length-1?`<div class="chgrow">${DEN.slice(i+1,i+2).map(([k2,v2])=>`<button class="chg" data-chg="${k}" data-to="${k2}" ${!(p.chips[k]>0)?'disabled':''} title="Swap one ${fmt(v)} chip for ${fmt(v2)}s" aria-label="Swap one ${fmt(v)} chip down to ${fmt(v2)}s">→${fmt(v2)}</button>`).join('')}</div>`:''}</div>`}).join('');
+  let label=need>0?'Click chips to call':'Click chips to bet',ok=false;
+  if(myTurn&&amt>0){if(amt===have){label='All-in '+fmt(amt);ok=true}else if(need>0&&amt===need){label='Call '+fmt(amt);ok=true}else if(need===0&&!S.betMade&&amt>=bb){label='Bet '+fmt(amt);ok=true}else label=need>0?(amt<need?`Add ${fmt(need-amt)} more to call`:`Too much: call is ${fmt(need)}`):(S.betMade?'Betting closed':`Minimum bet ${fmt(bb)}`)}
+  box.innerHTML=`<div class="tray" id="tray">${tray}<button class="allin" id="allin" ${myTurn&&have>0?'':'disabled'} aria-label="Go all-in with ${fmt(have)}">All-in<small>${fmt(have)}</small></button></div><div class="hand">${inThis&&S.stage!=='idle'?Array.from({length:cards?cards.length:(GAME.hole||2)},(_,k)=>cardHTML(cards&&cards[k],'big')).join(''):'<p class="note" style="margin:0">Cards appear here when you\'re dealt in.</p>'}</div>
+    
+    <div class="mright"><div class="betarea"><span class="note">Your bet</span><span class="big" id="amt">${fmt(amt)}</span><div class="betpile" id="betpile">${DEN.flatMap(([k])=>Array.from({length:pile[k]||0},()=>chipHTML(k,'sm'))).join('')}</div>
+      <button id="clear" ${!amt?'disabled':''}>Clear</button></div>
+    <div class="actions">
+      <button class="go" id="confirm" ${ok?'':'disabled'}>${esc(label)}</button>
+      ${need>0?`<button id="call" ${myTurn?'':'disabled'}>Call ${fmt(Math.min(need,have))}${need>=have?' (all-in)':''}</button>`:`<button id="check" ${myTurn?'':'disabled'}>Check</button>`}
+      <button class="warn" id="fold" ${myTurn?'':'disabled'}>Fold and show</button>
+    </div></div>
+    <p class="hint">${myTurn?(need>0?`Click chips to build your bet, or press Call. You need ${fmt(need)} to stay in.`:S.betMade?'Check, or go all-in.':`Check, or click chips to bet (minimum ${fmt(bb)}).`):p.status==='out'?(have>0?'You\'ll be dealt in next hand.':(career&&career.bank>=BUYIN()?'You\'re out of chips: rebuy from the ledger.':'You\'re out of chips and your bankroll can\'t cover a rebuy here: leave the table.')):S.toAct?`Waiting for ${esc(nm(S.toAct))}.`:'Waiting for the next hand.'}</p>`;
+  box.querySelectorAll('.chipcol').forEach(b=>b.onclick=()=>{const k=b.dataset.k;const from=rect(b.querySelector('.chip:last-child'));
+    const np={...pile,[k]:(pile[k]||0)+1};const sw=applySwapRule(p.chips,np);
+    if(sw!==np)toast('House rule: swapped for a bigger chip you hold.');pile=sw;renderMine();fly(from,rect('#betpile'),chipHTML(k))});
+  box.querySelectorAll('[data-chg]').forEach(b=>b.onclick=()=>requestChange(b.dataset.chg,b.dataset.to));
+  $('clear').onclick=()=>{pile={};renderMine()};
+  $('confirm').onclick=()=>send({type:'put',amount:amt,pile});
+  if($('call'))$('call').onclick=()=>{const amtC=Math.min(need,have);const r=payFrom(p.chips,amtC);if(r.swaps)toast('The table made change for you.');send({type:'put',amount:amtC,pile:r.swaps?null:r.paid})};
+  if($('check'))$('check').onclick=()=>send({type:'check'});
+  $('allin').onclick=()=>send({type:'put',amount:have,pile:{...p.chips}});
+  $('fold').onclick=()=>send({type:'fold'});
+}
+function renderHost(){
+  const box=$('hostbox');
+  if(!S){box.innerHTML='<h2>Dealer</h2><p class="note">The person who opens the table runs the dealer page.</p>';return}
+  const isHost=S.hostId===me,mid=BETTING.includes(S.stage),ready=S.players.filter(eligible).length>=2;
+  if(!isHost){
+    box.innerHTML=`<h2>Dealer</h2><p class="note">${esc(nm(S.hostId))}'s page is dealing. If they've gone, you can take over${mid?' (this cancels the current hand and returns all bets)':''}.</p>${myPlayer()?`<button id="take">${armed==='take'?'Tap again to confirm':'Take over dealing'}</button>`:''}`;
+    if($('take'))$('take').onclick=()=>arm('take',takeOver);return;
+  }
+  box.innerHTML=`<h2>Dealer controls</h2><p class="note">Your page runs the game: keep this tab open while you play.</p>
+    <div class="row"><button class="go" id="deal" ${mid||!ready?'disabled':''}>Deal next hand</button>
+    <label for="lvl" class="note">Blinds</label><select id="lvl">${CONFIG.blinds.map((b,i)=>`<option value="${i}" ${i===S.level?'selected':''}>${blindsAt(i).map(fmt).join(' / ')}</option>`).join('')}</select></div>
+    <div class="row"><label for="gm" class="note">Game</label><select id="gm" ${mid?'disabled':''}>${CONFIG.games.map(g=>`<option value="${g.key}" ${g.key===GAME.key?'selected':''} ${myLevel()>=g.level?'':'disabled'}>${esc(g.name)}${myLevel()>=g.level?'':' (level '+g.level+')'}</option>`).join('')}</select></div>
+    <div class="row">${mid&&S.toAct&&S.toAct!==me?`<button id="ff">Fold for ${esc(nm(S.toAct))}</button>`:''}${mid?`<button id="cancel">${armed==='cancel'?'Tap again to confirm':'Cancel hand'}</button>`:''}
+    ${!mid?(S.players.some(p=>p.ai)?'<button id="noai">Remove computer players</button>':'<button id="addai">Add 3 computer players</button>'):''}
+    <button id="reset">${armed==='reset'?'Tap again: everyone cashes out':'Close table / change casino'}</button></div>
+    ${!ready&&!mid?'<p class="note">Need two seated players with chips to deal.</p>':''}${blindsAt(S.level).join()!==S.blinds.join()?'<p class="note">New blinds start next hand.</p>':''}`;
+  $('deal').onclick=dealNext;
+  if($('addai'))$('addai').onclick=()=>hostEdit(T=>addAIs(T,3));
+  if($('noai'))$('noai').onclick=()=>hostEdit(T=>removeAIs(T));
+  $('lvl').onchange=e=>hostEdit(T=>{T.level=+e.target.value;log(T,'Blinds set to '+blindsAt(T.level).map(fmt).join('/')+' from next hand.')});
+  $('gm').onchange=e=>hostEdit(T=>{if(BETTING.includes(T.stage))return false;const g=CONFIG.games.find(x=>x.key===e.target.value);if(!g||myLevel()<g.level)return false;T.game=g.key;log(T,'Game changed to '+g.name+'.')});
+  if($('ff'))$('ff').onclick=()=>hostEdit(T=>{if(!D||D.hand!==T.handNo)return false;return act(T,D,T.toAct,{type:'fold'})});
+  if($('cancel'))$('cancel').onclick=()=>arm('cancel',()=>hostEdit(T=>cancelHand(T)));
+  $('reset').onclick=()=>arm('reset',()=>save({v:2,closed:true,hostId:me,at:Date.now()}));
+}
+function arm(what,fn){if(armed===what){armed='';fn()}else{armed=what;setTimeout(()=>{if(armed===what){armed='';render()}},4000)}render()}
+function renderLedger(){
+  if(!S||(!S.players.length&&!(S.left||[]).length)){$('ledger').innerHTML='<p class="note">No one is seated yet.</p>';return}
+  const num=x=>Math.round(x).toLocaleString('en-GB');
+  const rows=[...S.players.map(p=>({name:p.name,buyins:p.buyins,chips:val(p.chips)+(BETTING.includes(S.stage)?p.total:0),me:p.id===me})),...(S.left||[]).map(l=>({...l,name:l.name+' (left)'}))];
+  const p=myPlayer(),mid=BETTING.includes(S.stage);
+  $('ledger').innerHTML=`<table><thead><tr><th>Player</th><th class="n">Bought in</th><th class="n">Chips</th><th class="n">Up / down</th></tr></thead><tbody>${rows.map(r=>{const net=r.chips-r.buyins*BUYIN();return `<tr><td>${esc(r.name)}${r.me?' (you)':''}</td><td class="n">${money(r.buyins*BUYIN())}</td><td class="n">${num(r.chips)}</td><td class="n ${net>0?'pos':net<0?'neg':''}">${money(net)}</td></tr>`}).join('')}</tbody></table>
+  ${p?`<div class="row" style="margin-top:10px"><button id="rebuy" ${val(p.chips)>0||mid||!career||career.bank<BUYIN()?'disabled':''} title="You can only buy in again once you have lost all your chips, and it comes out of your bankroll">Rebuy ${money(BUYIN())}</button><button id="leave">${armed==='leave'?'Tap again to leave':'Leave table'}</button></div>${(seats[me]?.rebuys||0)>p.rebuysDone?'<p class="note">Rebuy lands before the next hand.</p>':''}`:''}`;
+  if(p){$('rebuy').onclick=()=>val(p.chips)===0&&career&&career.bank>=BUYIN()&&seatUpdate({rebuys:(seats[me]?.rebuys||0)+1});$('leave').onclick=()=>arm('leave',()=>seatUpdate({leave:true}))}
+}
+// No log panel: only time-out notices pop up briefly (winners are shown in the banner over the table).
+let logSeen=-1;
+function renderLog(){if(!S)return;const n=S.handNo*1000+S.log.length;
+  if(logSeen>=0&&S.log.length&&S.log[S.log.length-1]!==renderLog.last){const l=S.log[S.log.length-1];if(/ran out of time/.test(l))toast(l)}
+  renderLog.last=S.log[S.log.length-1];logSeen=n}
+
+/* ---------- animations from one state to the next ---------- */
+function animate(before){
+  if(!S||!prev)return;
+  const newHand=prev.handNo!==S.handNo;
+  const seatEl=id=>document.querySelector(`.seat[data-id="${CSS.escape(id)}"]`);
+  if(newHand&&S.handNo){ // deal two cards to each player
+    let d=0;const ids=orderAfter(S,S.dealerId,p=>p.status!=='out');
+    for(let r=0;r<2;r++)for(const id of ids){const t=seatEl(id);if(t)fly(before.deck||rect('#deck'),rect(t.querySelector('.cards')||t),cardHTML(null),d);d+=70}
+  }
+  for(const p of S.players){const q=P(prev,p.id),t=seatEl(p.id);if(!t)continue;
+    const was=(!newHand&&q&&prev.stage===S.stage)?q.bet:0;
+    if(p.bet>was){const from=p.id===me?rect('#betpile')||rect(t):rect(t.querySelector('.plate'));fly(from,rect(t.querySelector('.bet')),`<span class="mini">${stackChips(p.bet-was,4)}</span>`)}
+  }
+  if(!newHand&&prev.stage!==S.stage){ // bets sweep into the pot
+    for(const q of prev.players)if(q.bet>0)fly(before.bets[q.id],rect('#pot')||before.pot,`<span class="mini">${stackChips(q.bet,4)}</span>`)}
+  if(S.results.length&&!(prev.results||[]).length){ // pot to the winners
+    S.results.forEach((r,i)=>{const t=seatEl(r.id);fly(before.pot||rect('#board'),rect(t&&t.querySelector('.plate')),`<span class="mini">${stackChips(r.won,6)}</span>`,250+i*150)})}
+}
+
+/* ---------- data ---------- */
+async function save(T){try{await db.doc('game/state').set(T)}catch(e){toast('Could not save: '+(e.message||e))}}
+async function seatUpdate(patch){try{await db.doc('seats/'+me).update(patch)}catch(e){toast('Could not reach the table: '+(e.message||e))}}
+function send(a){pile={};seatUpdate({action:{...a,pile:a.pile||null,hand:S.handNo,step:S.step,t:Date.now()}})}
+function requestChange(k,to){seatUpdate({change:{id:Date.now()+'-'+Math.random().toString(36).slice(2,6),key:k,to}})}
+async function join(name){
+  if(!name)return;
+  const cas=S&&CONFIG.casinos[S.casino];if(!career||!cas||!unlocked(cas)){toast('You can\'t sit at this casino yet.');return}
+  if(career&&career.name!==name){const c=clone(career);c.name=name;saveCareer(c)}
+  const data={id:me,name,pub:keys.pub,leave:false,action:null,at:Date.now(),lvl:myLevel(),char:myChar()};
+  const s=seats[me];
+  try{if(s)await db.doc('seats/'+me).update(data);else await db.doc('seats/'+me).set({...data,rebuys:0,change:null})}catch(e){toast('Could not take a seat: '+(e.message||e))}
+}
+const isLive=d=>!!(d&&!d.closed&&d.v>=2); // closed tables and tables from before careers count as no table
+async function openTable(casino){
+  const c=CONFIG.casinos[casino];if(!career||!c||!unlocked(c)){toast('That casino is still locked.');return}
+  const snap=await db.doc('game/state').get();
+  if(snap.exists&&isLive(snap.data())&&!snap.metadata?.fromCache){toast('A table is already open.');return}
+  await save(newTable(me,casino,'holdem'));
+}
+
+/* ---------- career: your bankroll, XP and level, saved in your own private record ---------- */
+let career=null;
+function newCareer(){const b=CONFIG.career.startBankroll;return {bank:b,xp:0,hands:0,wins:0,best:b,restarts:0,table:null,xpKey:''}}
+async function loadCareer(){const ref=db.doc(`data/users/${me}/career`);const s=await ref.get();
+  if(s.exists)career=clone(s.data());else{career=newCareer();await ref.set(career)}render();careerTick()}
+function saveCareer(c){career=c;db.doc(`data/users/${me}/career`).set(c).catch(e=>toast('Could not save your career: '+(e.message||e)));postScore()}
+/* ---------- scoreboard: everyone's public line (name, character, level, money), one doc per player at board/{id} ---------- */
+let board={},boardSort='money',lastPost='',posting=false;
+function postScore(){if(!career||!db||!me)return;
+  const row={id:me,name:career.name||'',char:myChar(),level:myLevel(),xp:career.xp||0,bank:career.bank||0,atTable:career.table?career.table.chips:0,
+    hands:career.hands||0,wins:career.wins||0,casino:S&&myPlayer()?S.casino:null};
+  const key=JSON.stringify(row);if(key===lastPost||posting)return;posting=true;
+  db.doc('board/'+me).set({...row,t:Date.now()}).then(()=>{lastPost=key}).catch(()=>{}).finally(()=>{posting=false;if(JSON.stringify(row)!==lastPost)setTimeout(postScore,1500)})}
+function renderBoard(){const box=$('boardbox');if(!box)return;
+  const rows=Object.values(board).filter(r=>r&&r.id&&(r.name||r.id===me)).map(r=>({...r,worth:(+r.bank||0)+(+r.atTable||0)}));
+  rows.sort(boardSort==='level'?(a,b)=>(b.xp||0)-(a.xp||0)||b.worth-a.worth:(a,b)=>b.worth-a.worth||(b.xp||0)-(a.xp||0));
+  const sb=`<div class="sortbtns" role="group" aria-label="Sort the scoreboard"><button type="button" data-sort="money" aria-pressed="${boardSort==='money'}">Cash</button><button type="button" data-sort="level" aria-pressed="${boardSort==='level'}">Level</button></div>`;
+  const nmOf=r=>r.id===me?(career&&career.name?career.name:'You'):(r.name||'Player');
+  box.innerHTML=`<div class="boardhd"><h2>Scoreboard</h2>${sb}</div>`+(rows.length?`<table class="sboard"><thead><tr><th></th><th>Player</th><th class="n">Lv</th><th class="n">Cash</th></tr></thead><tbody>${rows.slice(0,CONFIG.scoreboardSize).map((r,i)=>{const live=r.casino!=null&&Date.now()-(r.t||0)<30*60e3&&CONFIG.casinos[r.casino];
+    return `<tr class="${r.id===me?'me':''}"><td class="rk">${i+1}</td><td><span class="who">${avatarHTML(r.char,nmOf(r))}<span class="nm">${esc(nmOf(r))}${r.id===me?' (you)':''}</span>${live?`<i class="live" title="Playing at ${esc(live.name)}"></i>`:''}</span></td><td class="n">${levelOf(+r.xp||0)}</td><td class="n">${money(r.worth)}</td></tr>`}).join('')}</tbody></table>`:'<p class="note">No one has played yet.</p>')+
+    '<p class="note">Cash = bankroll plus chips at a table. Green dot = at a table now.</p>';
+  box.querySelectorAll('[data-sort]').forEach(b=>b.onclick=()=>{boardSort=b.dataset.sort;renderBoard()})}
+function myLevel(){return career?levelOf(career.xp):1}
+/* ---------- characters: your pick is saved in your career and sent to your seat ---------- */
+let picking=''; // '' | 'career' | 'join': where the character grid is open
+function myChar(){const c=career&&charOf(career.char);return c&&myLevel()>=c.level?c.key:CONFIG.characters[0].key}
+function charGrid(){const lv=myLevel(),cur=myChar();
+  return `<div class="chargrid" role="group" aria-label="Pick your character">${CONFIG.characters.map(c=>{const ok=lv>=c.level;
+    return `<button type="button" class="chopt ${c.key===cur?'on':''}" data-ch="${c.key}" ${ok?'':'disabled'} aria-pressed="${c.key===cur}" title="${esc(c.name)}${ok?'':' (unlocks at level '+c.level+')'}">${avatarHTML(c.key)}<small>${ok?esc(c.name):'🔒 Lv '+c.level}</small></button>`}).join('')}</div>`}
+function wireGrid(root){root.querySelectorAll('[data-ch]').forEach(b=>b.onclick=()=>pickChar(b.dataset.ch))}
+function pickChar(k){const ch=charOf(k);if(!career||!ch||myLevel()<ch.level)return;
+  const c=clone(career);c.char=k;saveCareer(c);if(seats[me]&&!seats[me].leave)seatUpdate({char:k});picking='';toast('You are now '+ch.name+'.');render()}
+function unlocked(c){return !!career&&myLevel()>=c.level&&career.bank>=c.bankroll}
+const unlocksAt=l=>[...CONFIG.games.filter(g=>g.level===l).map(g=>g.name),...CONFIG.casinos.filter(c=>c.level===l).map(c=>c.name),...CONFIG.characters.filter(c=>c.level===l&&l>1).map(c=>c.name+' (character)')];
+// Runs after every table update: charges buy-ins, cashes you out when you leave, and awards XP once per hand.
+function careerTick(){
+  if(!career||!db||!stateSeen)return;
+  const c=clone(career),tid=S?S.tableId:null,p=S?myPlayer():null,mid=S&&BETTING.includes(S.stage);let ch=false;
+  if(c.table&&(!p||c.table.id!==tid)){
+    const l=S&&c.table.id===tid?[...(S.left||[])].reverse().find(x=>x.id===me):null,out=l?l.chips:c.table.chips;
+    c.bank+=out;c.table=null;ch=true;toast('Cashed out '+money(out)+' to your bankroll.')}
+  if(p){
+    if(!c.table){c.table={id:tid,casino:S.casino,buyins:0,chips:0};ch=true}
+    if(p.buyins>c.table.buyins){c.bank-=(p.buyins-c.table.buyins)*BUYIN();c.table.buyins=p.buyins;ch=true}
+    if(!mid&&val(p.chips)!==c.table.chips){c.table.chips=val(p.chips);ch=true}
+    const key=tid+':'+S.handNo;
+    if((S.stage==='showdown'||S.stage==='done')&&p.status!=='out'&&c.xpKey!==key){
+      const won=S.results.some(r=>r.id===me&&r.won>0),before=levelOf(c.xp);
+      c.xp+=Math.round((CONFIG.career.xpPerHand+(won?CONFIG.career.xpPerWin:0))*CONFIG.casinos[S.casino].xp);
+      c.hands=(c.hands||0)+1;if(won)c.wins=(c.wins||0)+1;c.xpKey=key;ch=true;
+      const after=levelOf(c.xp);
+      if(after>before){const u=unlocksAt(after);setTimeout(()=>toast('Level up! You are now level '+after+(u.length?'. Unlocked: '+u.join(', '):'')+'.'),900);seatUpdate({lvl:after})}}
+  }
+  if(ch){c.best=Math.max(c.best||0,c.bank+(c.table?c.table.chips:0));saveCareer(c);render()}
+}
+function renderCareer(){
+  const box=$('careerbox'),badge=$('cbadge');
+  if(!career){box.innerHTML='<h2>Your career</h2><p class="note">'+(db?'Loading…':'Sign in to Claude to keep a career.')+'</p>';badge.textContent='';return}
+  const L=CONFIG.career.levels,lv=myLevel(),lo=L[lv-1]||0,hi=L[lv],pct=hi?Math.min(100,(career.xp-lo)/(hi-lo)*100):100;
+  const atTable=career.table?career.table.chips:0,seated=!!(S&&myPlayer());
+  const next=[];for(let l=lv+1;l<=L.length&&next.length<1;l++){const u=unlocksAt(l);if(u.length)next.push('Level '+l+' unlocks '+u.join(' and '))}
+  const broke=!seated&&!career.table&&career.bank<CONFIG.casinos[0].bankroll;
+  badge.innerHTML=`Lv <b>${lv}</b> · <b>${money(career.bank+atTable)}</b>`;
+  const mc=charOf(myChar());
+  box.innerHTML=`<h2>Your career</h2>
+    <div class="charrow">${avatarHTML(mc.key)}<div><b>${esc(mc.name)}</b><span class="note">Your character at the table</span></div><button type="button" class="chbtn" id="cchar">${picking==='career'?'Done':'Change'}</button></div>
+    ${picking==='career'?charGrid():''}
+    <div class="lvrow"><b>Level ${lv}</b><span class="note">${hi?`${career.xp.toLocaleString('en-GB')} / ${hi.toLocaleString('en-GB')} XP`:'Top level'}</span></div>
+    <div class="xpbar"><i style="width:${pct}%"></i></div>
+    <table><tbody><tr><td>Bankroll</td><td class="n">${money(career.bank)}</td></tr>${career.table?`<tr><td>At the table</td><td class="n">${money(atTable)}</td></tr>`:''}
+    <tr><td>Best ever</td><td class="n">${money(career.best||0)}</td></tr><tr><td>Hands · pots won</td><td class="n">${career.hands||0} · ${career.wins||0}</td></tr></tbody></table>
+    ${next.length?`<p class="note">${esc(next[0])}.</p>`:''}
+    ${broke?`<p class="note">You're broke. Start again with ${money(CONFIG.career.restartBankroll)} and keep your level.</p><button class="go" id="restart">Start again</button>`:''}`;
+  $('cchar').onclick=()=>{picking=picking==='career'?'':'career';renderCareer()};wireGrid(box);
+  if($('restart'))$('restart').onclick=()=>{const c=clone(career);c.bank=CONFIG.career.restartBankroll;c.restarts=(c.restarts||0)+1;saveCareer(c);toast('Fresh bankroll: '+money(c.bank)+'. Good luck.');render()};
+}
+async function loadKeys(){
+  const ref=db.doc(`data/users/${me}/key`);const snap=await ref.get();
+  if(snap.exists&&snap.data().priv){const d=snap.data();keys={pub:clone(d.pub),priv:await crypto.subtle.importKey('jwk',clone(d.priv),{name:'RSA-OAEP',hash:'SHA-256'},false,['decrypt'])};return}
+  const kp=await crypto.subtle.generateKey({name:'RSA-OAEP',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['encrypt','decrypt']);
+  const pub=await crypto.subtle.exportKey('jwk',kp.publicKey),priv=await crypto.subtle.exportKey('jwk',kp.privateKey);
+  await ref.set({pub,priv});keys={pub,priv:kp.privateKey};
+  if(seats[me]&&JSON.stringify(seats[me].pub)!==JSON.stringify(pub))seatUpdate({pub});
+}
+const b64=buf=>btoa(String.fromCharCode(...new Uint8Array(buf)));
+async function encryptFor(pub,text){const k=await crypto.subtle.importKey('jwk',clone(pub),{name:'RSA-OAEP',hash:'SHA-256'},false,['encrypt']);return b64(await crypto.subtle.encrypt({name:'RSA-OAEP'},k,new TextEncoder().encode(text)))}
+async function decryptMine(){
+  const p=myPlayer();if(!p||!p.enc||!keys||myCardsHand===S.handNo)return;
+  const hand=S.handNo;
+  try{const buf=await crypto.subtle.decrypt({name:'RSA-OAEP'},keys.priv,Uint8Array.from(atob(p.enc),c=>c.charCodeAt(0)));
+    const o=JSON.parse(new TextDecoder().decode(buf));if(o.hand===hand){myCards=o.cards;myCardsHand=hand;render()}}catch(e){toast('Could not read your cards on this device.')}
+}
+
+/* ---------- dealer page: the one browser that runs the game ---------- */
+let lock=Promise.resolve(),aiKey='',tmKey='',dealTmKey='';
+const withLock=fn=>(lock=lock.then(fn).catch(e=>toast('Dealer error: '+(e.message||e))));
+async function loadDeal(){if(D&&D.hand===S.handNo)return D;const s=await db.doc(`data/users/${me}/deal`).get();D=s.exists?clone(s.data()):null;return D}
+function hostEdit(fn){return withLock(async()=>{if(!S||S.hostId!==me)return;const T=clone(S);if(BETTING.includes(T.stage))await loadDeal();if(fn(T)!==false)await save(T)})}
+function hostTick(){
+  if(!S||S.hostId!==me||!stateSeen)return;
+  withLock(async()=>{
+    if(!S||S.hostId!==me)return;
+    const T=clone(S),before=JSON.stringify(T);
+    syncSeats(T,seats,!BETTING.includes(T.stage));
+    if(BETTING.includes(T.stage)&&T.toAct){
+      const a=seats[T.toAct]?.action;
+      if(a&&a.hand===T.handNo&&a.step===T.step){const d=await loadDeal();if(d&&d.hand===T.handNo)act(T,d,T.toAct,a)}
+    }
+    const dk=BETTING.includes(T.stage)&&T.toAct?T.handNo+':'+T.step:null;
+    if(T.dlKey!==dk)T.dlKey=dk;
+    if(JSON.stringify(T)!==before)await save(T);
+  });
+  const dk=S.dlKey,dp=S.toAct&&P(S,S.toAct);
+  if(dk&&dp&&!dp.ai&&BETTING.includes(S.stage)&&dk===S.handNo+':'+S.step&&tmKey!==dk){tmKey=dk;
+    setTimeout(()=>{hostEdit(T=>{if(T.handNo+':'+T.step!==dk||!T.toAct||!D||D.hand!==T.handNo)return false;
+      const q=P(T,T.toAct),free=T.currentBet-q.bet<=0;log(T,q.name+' ran out of time: '+(free?'auto-check.':'auto-fold.'));
+      return act(T,D,T.toAct,{type:free?'check':'fold'})})},TURN_SECONDS*1000)}
+  if(dealWaiting()&&dealTmKey!=='d'+S.handNo){dealTmKey='d'+S.handNo;const n=S.handNo;
+    setTimeout(()=>{if(S&&S.hostId===me&&S.handNo===n&&dealWaiting())dealNext()},DEAL_SECONDS*1000)}
+  const tp=S.toAct&&P(S,S.toAct);
+  if(tp&&tp.ai&&BETTING.includes(S.stage)){const key=S.handNo+':'+S.step;
+    if(aiKey!==key){aiKey=key;setTimeout(()=>{hostEdit(T=>{if(T.toAct!==tp.id||T.handNo+':'+T.step!==key||!D||D.hand!==T.handNo){aiKey='';return false}
+      return act(T,D,tp.id,aiDecide(T,D,P(T,tp.id)))||act(T,D,tp.id,{type:'fold'})})},1200+Math.random()*900)}}
+}
+function dealNext(){withLock(async()=>{
+  if(!S||S.hostId!==me)return;
+  const T=clone(S);syncSeats(T,seats,true);
+  const r=startHand(T,rand);if(typeof r==='string'){toast(r);return}
+  for(const p of T.players){if(!r.hole[p.id])continue;const pub=seats[p.id]?.pub;if(pub)p.enc=await encryptFor(pub,JSON.stringify({hand:T.handNo,cards:r.hole[p.id]}))}
+  await db.doc(`data/users/${me}/deal`).set(r);D=r;await save(T);
+})}
+function takeOver(){withLock(async()=>{const snap=await db.doc('game/state').get();if(!snap.exists||!isLive(snap.data()))return;const T=clone(snap.data());useTable(T);if(BETTING.includes(T.stage))cancelHand(T);T.hostId=me;log(T,nm(me)+' took over dealing.');await save(T)})}
+
+/* ---------- start ---------- */
+render();
+(async()=>{
+  [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
+  if(!db||!user){db=null;render();return}
+  me=await user.id();canWrite=await user.can('data.write');
+  const timer=setTimeout(()=>{if(!stateSeen)$('meta').textContent='Still connecting… check your connection.'},10000);
+  db.collection('seats').onSnapshot(q=>{const o={};q.docs.forEach(d=>{const x=d.data();if(x&&x.id)o[x.id]=x});seats=o;render();hostTick()},e=>toast('Seats: '+(e.message||e)));
+  db.doc('game/state').onSnapshot(s=>{clearTimeout(timer);stateSeen=true;S=s.exists&&isLive(s.data())?s.data():null;render();decryptMine();hostTick();careerTick()},e=>toast('Table: '+(e.message||e)));
+  db.collection('board').onSnapshot(q=>{const o={};q.docs.forEach(d=>{const x=d.data();if(x&&x.id)o[x.id]=x});board=o;renderBoard()},e=>toast('Scoreboard: '+(e.message||e)));
+  try{await loadCareer();postScore()}catch(e){toast('Could not load your career: '+(e.message||e))}
+  try{await loadKeys();decryptMine()}catch(e){toast('Could not set up your card key: '+(e.message||e))}
+})();
+/* ================= TOWN (2026-12-14) =================
+   Walk your character around town and go through a casino's door to play there.
+   HOW TO CHANGE THINGS (for Evan):
+   - Clothes colours and hats (and the level each hat unlocks at): TOWN.shirts / TOWN.pants / TOWN.hats.
+   - Where buildings stand: TOWN.buildings (x, y, w, h in map pixels; door = which side faces the street).
+     casino: 0..4 = the casinos in CONFIG.casinos, in order.
+   - Walking speed: TOWN.speed. Map colours: TOWN.colors.                                   */
+const TOWN={
+  w:1800,h:1120,speed:230,
+  colors:{grass:'#1f3a22',grass2:'#24442a',road:'#2b2925',line:'#c9a94a',pave:'#4a423a',paveEdge:'#5e544a'},
+  shirts:['#c0392b','#2e86de','#27ae60','#f1c40f','#8e44ad','#e67e22','#ecf0f1','#1c1c1c','#d35d9e','#16a085'],
+  pants:['#2c3e50','#1c1c1c','#6d4c2f','#7f8c8d','#3b5998','#f5f0e1'],
+  hats:[
+    {key:'none',name:'No hat',level:1},{key:'cap',name:'Cap',level:1},{key:'beanie',name:'Beanie',level:2},
+    {key:'cowboy',name:'Cowboy',level:3},{key:'fedora',name:'Fedora',level:4},{key:'top',name:'Top hat',level:6},
+    {key:'crown',name:'Crown',level:10},
+  ],
+  buildings:[
+    {kind:'casino',casino:0,x:70, y:150,w:300,h:290,door:'s',wall:'#5a3a26',roof:'#2d1c12'},
+    {kind:'casino',casino:1,x:420,y:120,w:340,h:320,door:'s',wall:'#2f4f5f',roof:'#17282f'},
+    {kind:'casino',casino:2,x:1010,y:80,w:420,h:360,door:'s',wall:'#6b5a2e',roof:'#2b2412'},
+    {kind:'tailor',x:1480,y:190,w:260,h:250,door:'s',wall:'#6a3350',roof:'#2e1622',name:'The Tailor',sign:'TAILOR'},
+    {kind:'casino',casino:3,x:90, y:700,w:400,h:330,door:'n',wall:'#2a5a6e',roof:'#123040'},
+    {kind:'hall',x:540,y:700,w:250,h:250,door:'n',wall:'#4d4a44',roof:'#24221f',name:'Hall of Fame',sign:'HALL OF FAME'},
+    {kind:'casino',casino:4,x:1010,y:700,w:460,h:360,door:'n',wall:'#1d1d2b',roof:'#0b0b14'},
+  ],
+};
+const defaultLook=()=>({shirt:TOWN.shirts[0],pants:TOWN.pants[0],hat:'none'});
+const lookOf=l=>{const d=defaultLook();l=l||{};return {shirt:TOWN.shirts.includes(l.shirt)?l.shirt:d.shirt,pants:TOWN.pants.includes(l.pants)?l.pants:d.pants,hat:TOWN.hats.some(h=>h.key===l.hat)?l.hat:'none'}};
+function myLook(){const l=lookOf(career&&career.look),h=TOWN.hats.find(x=>x.key===l.hat);if(h&&myLevel()<h.level)l.hat='none';return l}
+// streets: main street across the middle, an avenue down the centre
+const ROADS=[{x:0,y:480,w:TOWN.w,h:170},{x:850,y:0,w:150,h:TOWN.h}];
+const doorOf=b=>{const dw=70;return b.door==='s'?{x:b.x+b.w/2-dw/2,y:b.y+b.h-6,w:dw,h:30}:{x:b.x+b.w/2-dw/2,y:b.y-24,w:dw,h:30}};
+const town={on:false,x:925,y:650,tx:null,ty:null,keys:{},moving:false,step:0,last:0,cam:{x:0,y:0},card:null,inDoor:null,others:{},sent:'',sentAt:0,raf:0};
+const cv=$('tcv'),cx=cv.getContext('2d');
+function showTown(){if(myPlayer()){toast('Leave the table first: you can\'t walk away mid-game.');return}
+  document.body.classList.add('intown');document.body.classList.remove('menu');town.on=true;sizeTown();renderTownHead();sendPos(true);
+  cancelAnimationFrame(town.raf);town.last=performance.now();town.raf=requestAnimationFrame(townLoop);cv.focus({preventScroll:true})}
+function hideTown(){document.body.classList.remove('intown');town.on=false;closeCard();cancelAnimationFrame(town.raf);sendPos(true)}
+function sizeTown(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);cx.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',()=>town.on&&sizeTown());
+function renderTownHead(){const b=$('tbadge');if(!b)return;b.innerHTML=career?`Lv <b>${myLevel()}</b> · <b>${money(career.bank+(career.table?career.table.chips:0))}</b>`:''}
+/* ---- moving ---- */
+const blocked=(x,y)=>x<16||y<20||x>TOWN.w-16||y>TOWN.h-6||TOWN.buildings.some(b=>x>b.x-12&&x<b.x+b.w+12&&y>b.y-4&&y<b.y+b.h+14);
+addEventListener('keydown',e=>{if(!town.on||e.target.closest('input,select,textarea'))return;
+  const k={ArrowUp:'u',KeyW:'u',ArrowDown:'d',KeyS:'d',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r'}[e.code];
+  if(k){town.keys[k]=true;town.tx=null;e.preventDefault()}if(e.code==='Escape')closeCard();if((e.code==='Enter'||e.code==='Space')&&town.inDoor&&!town.card){openCard(town.inDoor);e.preventDefault()}});
+addEventListener('keyup',e=>{const k={ArrowUp:'u',KeyW:'u',ArrowDown:'d',KeyS:'d',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r'}[e.code];if(k)town.keys[k]=false});
+addEventListener('blur',()=>town.keys={});
+cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect(),Z=tzoom(),wx=(e.clientX-r.left)/Z+town.cam.x,wy=(e.clientY-r.top)/Z+town.cam.y;
+  const b=TOWN.buildings.find(b=>wx>b.x&&wx<b.x+b.w&&wy>b.y&&wy<b.y+b.h);
+  if(b&&b===town.inDoor){openCard(b);return}
+  if(b){const d=doorOf(b);town.tx=d.x+d.w/2;town.ty=b.door==='s'?d.y+d.h-4:d.y+6}else{town.tx=wx;town.ty=wy}});
+const tzoom=()=>cv.clientWidth<700?.72:1; // zoom out a little on phones
+function townLoop(t){if(!town.on)return;const dt=Math.min(.05,(t-town.last)/1000);town.last=t;stepTown(dt,t);drawTown(t);town.raf=requestAnimationFrame(townLoop)}
+function stepTown(dt,t){let dx=(town.keys.r?1:0)-(town.keys.l?1:0),dy=(town.keys.d?1:0)-(town.keys.u?1:0);
+  if(!dx&&!dy&&town.tx!=null){const ex=town.tx-town.x,ey=town.ty-town.y,L=Math.hypot(ex,ey);if(L<4)town.tx=null;else{dx=ex/L;dy=ey/L}}
+  const L=Math.hypot(dx,dy);town.moving=L>0;
+  if(L){const v=TOWN.speed*dt/L,nx=town.x+dx*v,ny=town.y+dy*v;let mv=false;
+    if(!blocked(nx,town.y)){town.x=nx;mv=true}if(!blocked(town.x,ny)){town.y=ny;mv=true}
+    if(!mv)town.tx=null;town.step+=dt*10;if(dx)town.face=dx<0?-1:1}
+  // walked into a door?
+  const at=TOWN.buildings.find(b=>{const d=doorOf(b);return town.x>d.x&&town.x<d.x+d.w&&town.y>d.y&&town.y<d.y+d.h+12});
+  if(at!==town.inDoor){town.inDoor=at||null;if(at)openCard(at)}
+  if(t-town.sentAt>700)sendPos(false);
+  for(const o of Object.values(town.others)){o.dx+=(o.x-o.dx)*Math.min(1,dt*6);o.dy+=(o.y-o.dy)*Math.min(1,dt*6)}}
+/* ---- sharing positions so friends see each other walking around ---- */
+function sendPos(force){if(!db||!me||!career)return;town.sentAt=performance.now();
+  const row={id:me,name:career.name||'',char:myChar(),look:myLook(),x:Math.round(town.x),y:Math.round(town.y),away:!town.on};
+  const k=JSON.stringify(row);if(k===town.sent&&!force)return;town.sent=k;db.doc('town/'+me).set({...row,t:Date.now()}).catch(()=>{})}
+setInterval(()=>town.on&&sendPos(true),60e3); // keep-alive so you don't fade out while standing still
+function townPeople(q){const now=Date.now(),o={};q.docs.forEach(d=>{const x=d.data();if(!x||!x.id||x.id===me||x.away||now-(x.t||0)>3*60e3)return;
+  const old=town.others[x.id];o[x.id]={...x,x:+x.x||0,y:+x.y||0,dx:old?old.dx:+x.x||0,dy:old?old.dy:+x.y||0}});town.others=o}
+/* ---- drawing ---- */
+function drawPerson(g,x,y,char,look,step,moving,name,me_){const c=charOf(char)||CONFIG.characters[0],L=lookOf(look),sw=moving?Math.sin(step)*5:0;
+  g.save();g.translate(x,y);
+  g.fillStyle='#0007';g.beginPath();g.ellipse(0,0,15,6,0,0,7);g.fill();
+  g.fillStyle=L.pants;g.fillRect(-8,-20+0,6,18+(sw>0?0:0));g.fillRect(2,-20,6,18);
+  g.fillStyle='#111';g.fillRect(-9+sw*.4,-3,8,4);g.fillRect(1-sw*.4,-3,8,4);
+  g.fillStyle=L.shirt;rr(g,-12,-42,24,25,6);g.fill();
+  g.fillRect(-16,-40+sw*.6,5,16);g.fillRect(11,-40-sw*.6,5,16);
+  g.fillStyle=c.bg;g.beginPath();g.arc(0,-56,15,0,7);g.fill();g.strokeStyle=me_?'#f7e2a1':'#0008';g.lineWidth=me_?2.5:1.5;g.stroke();
+  g.font='20px system-ui,"Apple Color Emoji","Segoe UI Emoji",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(c.emoji,0,-55);
+  drawHat(g,L.hat);
+  if(name){g.font='600 12px Inter,system-ui,sans-serif';const w=g.measureText(name).width+12;g.fillStyle='#000a';rr(g,-w/2,-110,w,18,9);g.fill();g.fillStyle=me_?'#f7e2a1':'#f6efe1';g.fillText(name,0,-101)}
+  g.restore()}
+function drawHat(g,h){const y=-68;g.lineWidth=1;
+  if(h==='cap'){g.fillStyle='#c0392b';g.beginPath();g.arc(0,y+2,13,Math.PI,0);g.fill();g.fillRect(0,y,19,4)}
+  else if(h==='beanie'){g.fillStyle='#2e86de';g.beginPath();g.arc(0,y+3,14,Math.PI,0);g.fill();g.fillStyle='#ecf0f1';g.beginPath();g.arc(0,y-11,4,0,7);g.fill()}
+  else if(h==='cowboy'){g.fillStyle='#8a5a2b';g.beginPath();g.ellipse(0,y+2,24,5,0,0,7);g.fill();rr(g,-10,y-12,20,14,5);g.fill()}
+  else if(h==='fedora'){g.fillStyle='#3a3a3a';g.beginPath();g.ellipse(0,y+2,20,4,0,0,7);g.fill();rr(g,-11,y-11,22,13,4);g.fill();g.fillStyle='#8e2a2a';g.fillRect(-11,y-2,22,3)}
+  else if(h==='top'){g.fillStyle='#151515';g.beginPath();g.ellipse(0,y+3,19,4,0,0,7);g.fill();g.fillRect(-10,y-22,20,25);g.fillStyle='#8e2a2a';g.fillRect(-10,y-3,20,4)}
+  else if(h==='crown'){g.fillStyle='#f1c40f';g.beginPath();g.moveTo(-12,y+3);g.lineTo(-12,y-8);g.lineTo(-6,y-2);g.lineTo(0,y-11);g.lineTo(6,y-2);g.lineTo(12,y-8);g.lineTo(12,y+3);g.closePath();g.fill();g.fillStyle='#c0392b';g.beginPath();g.arc(0,y-1,2,0,7);g.fill()}}
+function rr(g,x,y,w,h,r){g.beginPath();g.roundRect?g.roundRect(x,y,w,h,r):g.rect(x,y,w,h)}
+function bState(b){if(b.kind!=='casino')return 'open';const c=CONFIG.casinos[b.casino];
+  if(S&&S.casino===b.casino)return 'live';return career&&unlocked(c)?'open':'locked'}
+function drawTown(t){const Z=tzoom(),vh=cv.clientHeight/Z,g=cx,C=TOWN.colors;let vw=cv.clientWidth/Z;
+  town.cam.x=Math.max(0,Math.min(TOWN.w-vw,town.x-vw/2));town.cam.y=Math.max(0,Math.min(TOWN.h-vh,town.y-vh/2));
+  if(TOWN.w<vw)town.cam.x=(TOWN.w-vw)/2;if(TOWN.h<vh)town.cam.y=(TOWN.h-vh)/2;
+  g.fillStyle='#0b0907';g.fillRect(0,0,vw*Z,vh*Z);g.save();g.scale(Z,Z);g.translate(-Math.round(town.cam.x),-Math.round(town.cam.y));
+  g.fillStyle=C.grass;g.fillRect(0,0,TOWN.w,TOWN.h);
+  g.fillStyle=C.grass2;for(let i=0;i<120;i++){const x=(i*397)%TOWN.w,y=(i*631)%TOWN.h;g.fillRect(x,y,3,3)}
+  // pavements and roads
+  for(const r of ROADS){g.fillStyle=C.paveEdge;g.fillRect(r.x-24,r.y-24,r.w+48,r.h+48);g.fillStyle=C.pave;g.fillRect(r.x-20,r.y-20,r.w+40,r.h+40)}
+  for(const r of ROADS){g.fillStyle=C.road;g.fillRect(r.x,r.y,r.w,r.h)}
+  g.fillStyle=C.line;for(let x=10;x<TOWN.w;x+=60)if(x<830||x>1010)g.fillRect(x,563,32,4);for(let y=10;y<TOWN.h;y+=60)if(y<470||y>660)g.fillRect(923,y,4,32);
+  // fountain in the square
+  g.fillStyle='#5e544a';g.beginPath();g.arc(925,565,46,0,7);g.fill();g.fillStyle='#2a6f8f';g.beginPath();g.arc(925,565,38,0,7);g.fill();
+  g.fillStyle='#bfe6f5';const sp=Math.sin(t/300)*2;g.beginPath();g.arc(925,565,7+sp,0,7);g.fill();
+  // trees and lamps
+  for(const [x,y] of [[30,90],[400,470],[800,90],[1460,470],[1770,120],[30,1080],[520,1070],[810,1080],[1500,1090],[1770,700],[1770,1000],[500,690]]){g.fillStyle='#163018';g.beginPath();g.arc(x,y,22,0,7);g.fill();g.fillStyle='#2f6b33';g.beginPath();g.arc(x-4,y-5,17,0,7);g.fill()}
+  for(let x=120;x<TOWN.w;x+=240){for(const y of [452,678]){g.fillStyle='#222';g.fillRect(x-2,y-22,4,22);const gl=g.createRadialGradient(x,y-24,1,x,y-24,40);gl.addColorStop(0,'#ffe9a888');gl.addColorStop(1,'#ffe9a800');g.fillStyle=gl;g.beginPath();g.arc(x,y-24,40,0,7);g.fill();g.fillStyle='#ffe9a8';g.beginPath();g.arc(x,y-24,4,0,7);g.fill()}}
+  for(const b of TOWN.buildings)drawBuilding(g,b,t);
+  // people, drawn back to front
+  const ppl=[...Object.values(town.others).map(o=>({x:o.dx,y:o.dy,char:o.char,look:o.look,name:o.name||'Player',moving:Math.hypot(o.x-o.dx,o.y-o.dy)>2})),{x:town.x,y:town.y,char:myChar(),look:myLook(),name:(career&&career.name)||'You',moving:town.moving,me:true}].sort((a,b)=>a.y-b.y);
+  for(const p of ppl)drawPerson(g,p.x,p.y,p.char,p.look,p.me?town.step:t/100,p.moving,String(p.name).slice(0,20),p.me);
+  g.restore();vw*=Z;
+  if(!town.moving&&!town.card&&t<(town.hintUntil||(town.hintUntil=t+9000))){g.font='600 14px Inter,system-ui,sans-serif';g.textAlign='center';const s=matchMedia('(pointer:coarse)').matches?'Tap to walk. Tap a building to go to its door.':'Walk with the arrow keys or WASD, or click where to go. Walk into a door to go inside.';
+    const w=g.measureText(s).width+24;g.fillStyle='#000b';rr(g,vw/2-w/2,12,w,30,15);g.fill();g.fillStyle='#f7e2a1';g.textBaseline='middle';g.fillText(s,vw/2,27)}}
+function drawBuilding(g,b,t){const st=bState(b),c=b.kind==='casino'?CONFIG.casinos[b.casino]:null,name=c?c.name:b.name,d=doorOf(b);
+  g.fillStyle='#0006';g.fillRect(b.x+8,b.y+10,b.w,b.h);
+  g.fillStyle=b.roof;g.fillRect(b.x,b.y,b.w,b.h);g.fillStyle=b.wall;g.fillRect(b.x+10,b.y+10,b.w-20,b.h-20);
+  g.strokeStyle='#0005';g.lineWidth=2;for(let y=b.y+40;y<b.y+b.h-20;y+=46)for(let x=b.x+30;x<b.x+b.w-40;x+=56){g.fillStyle=st==='locked'?'#1a1a1a':(Math.sin(t/700+x*.1+y)>.6&&st==='live'?'#ffe9a8':'#e8c25a55');g.fillRect(x,y,26,18)}
+  // sign
+  const sy=b.door==='s'?b.y+b.h-78:b.y+48,label=(b.sign||(c&&c.felt)||name).toUpperCase();
+  g.font='700 15px "Playfair Display",Georgia,serif';g.textAlign='center';g.textBaseline='middle';const w=Math.min(b.w-30,g.measureText(label).width+26);
+  g.fillStyle='#0c0907';rr(g,b.x+b.w/2-w/2,sy,w,30,6);g.fill();g.strokeStyle=st==='live'?'#5fd38d':st==='locked'?'#6b5a3a':'#d9b25a';g.lineWidth=2;g.stroke();
+  g.fillStyle=st==='locked'?'#8a7a5a':'#f7e2a1';g.fillText(label,b.x+b.w/2,sy+15,b.w-40);
+  // status tag
+  if(c){const tag=st==='live'?'TABLE OPEN':st==='locked'?'🔒 LEVEL '+c.level:'OPEN';g.font='700 11px Inter,system-ui,sans-serif';const tw=g.measureText(tag).width+14,ty=b.door==='s'?sy-24:sy+38;
+    g.fillStyle=st==='live'?'#1d6b3f':st==='locked'?'#3a2a1a':'#4a3a14';rr(g,b.x+b.w/2-tw/2,ty,tw,18,9);g.fill();g.fillStyle='#fff';g.fillText(tag,b.x+b.w/2,ty+9)}
+  // door and mat
+  g.fillStyle=st==='locked'?'#3b1d1d':'#2a1a0e';g.fillRect(d.x+10,b.door==='s'?b.y+b.h-34:b.y,d.w-20,34);
+  g.fillStyle=st==='live'?'#5fd38d':st==='locked'?'#7a2a2a':'#d9b25a';g.fillRect(d.x+10,b.door==='s'?b.y+b.h-3:b.y,d.w-20,3);
+  g.fillStyle='#8e2a2a';g.fillRect(d.x+6,b.door==='s'?b.y+b.h+4:b.y-14,d.w-12,10)}
+/* ---- the card that opens at a door ---- */
+function openCard(b){town.card=b;town.tx=null;renderCard()}
+function closeCard(){town.card=null;$('tcard').classList.remove('on');$('tcard').innerHTML='';if(town.on)cv.focus({preventScroll:true})}
+function renderCard(){const b=town.card,el=$('tcard');if(!b)return;let h='';
+  if(b.kind==='casino'){const c=CONFIG.casinos[b.casino],lv=myLevel(),bl=CONFIG.blinds.map(x=>x.map(y=>y*c.scale)),st=bState(b);
+    h=`<h2>${esc(c.name)}</h2><p class="note">${esc(c.blurb)}</p><p>Buy-in <b>${money(1000*c.scale)}</b> · blinds ${fmt(bl[0][0])}/${fmt(bl[0][1])} to ${fmt(bl[bl.length-1][0])}/${fmt(bl[bl.length-1][1])}</p>
+      <p class="req">${lv>=c.level?'✓':'🔒'} Level ${c.level} · ${career&&career.bank>=c.bankroll?'✓':'🔒'} ${money(c.bankroll)} bankroll</p>`;
+    if(st==='live'){const n=S.players.length;h+=`<p class="note">A ${esc(GAME.name)} table is running here with ${n} player${n===1?'':'s'}.</p><div class="row"><button class="go" id="tgo">Go inside</button></div>`}
+    else if(S){h+=`<p class="note">Tonight's table is at ${esc(CONFIG.casinos[S.casino].name)}. Only one table runs at a time, so this place is quiet.</p><div class="row"><button id="tgo">Go to that table</button></div>`}
+    else if(st==='locked'){h+=`<p class="note">The doorman shakes his head. ${lv<c.level?`Come back at level ${c.level}`:'Come back'}${career&&career.bank<c.bankroll?` with ${money(c.bankroll)} in your bankroll`:''}.</p>`}
+    else h+=`<p class="note">No one is playing here yet. Open a table and you'll run the dealer page, so keep this tab open while you play.</p><div class="row"><button class="go" id="topen">Open a table here</button></div>`}
+  else if(b.kind==='tailor'){const L=myLook(),lv=myLevel();
+    h=`<h2>The Tailor</h2><p class="note">Change your look. Everyone in town and at the table sees it.</p><div class="tailor"><canvas id="tprev" width="220" height="300"></canvas><div>
+      <div class="lbl">Face</div>${charGrid()}
+      <div class="lbl">Shirt</div><div class="swatches">${TOWN.shirts.map(c=>`<button type="button" class="sw" style="--c:${c}" data-shirt="${c}" aria-pressed="${L.shirt===c}" aria-label="Shirt colour ${c}"></button>`).join('')}</div>
+      <div class="lbl">Trousers</div><div class="swatches">${TOWN.pants.map(c=>`<button type="button" class="sw" style="--c:${c}" data-pants="${c}" aria-pressed="${L.pants===c}" aria-label="Trousers colour ${c}"></button>`).join('')}</div>
+      <div class="lbl">Hat</div><div class="hats">${TOWN.hats.map(x=>`<button type="button" data-hat="${x.key}" aria-pressed="${L.hat===x.key}" ${lv>=x.level?'':'disabled'}>${lv>=x.level?esc(x.name):'🔒 Lv '+x.level}</button>`).join('')}</div></div></div>`}
+  else if(b.kind==='hall'){const rows=Object.values(board).filter(r=>r&&r.id&&(r.name||r.id===me)).map(r=>({...r,worth:(+r.bank||0)+(+r.atTable||0)})).sort((a,b)=>b.worth-a.worth).slice(0,10);
+    h=`<h2>Hall of Fame</h2><p class="note">The richest players in town.</p><table class="sboard"><tbody>${rows.map((r,i)=>`<tr class="${r.id===me?'me':''}"><td class="rk">${i+1}</td><td><span class="who">${avatarHTML(r.char,r.name)}<span class="nm">${esc(r.id===me?(career&&career.name)||'You':r.name||'Player')}</span></span></td><td class="n">Lv ${levelOf(+r.xp||0)}</td><td class="n">${money(r.worth)}</td></tr>`).join('')||'<tr><td>No one yet.</td></tr>'}</tbody></table>`}
+  el.innerHTML=`<button class="x" id="tx" aria-label="Close">✕</button>`+h;el.classList.add('on');
+  $('tx').onclick=closeCard;
+  if($('tgo'))$('tgo').onclick=()=>{hideTown();window.scrollTo(0,0)};
+  if($('topen'))$('topen').onclick=async()=>{await openTable(b.casino);hideTown()};
+  wireGrid(el);el.querySelectorAll('[data-shirt],[data-pants],[data-hat]').forEach(x=>x.onclick=()=>setLook(x.dataset));
+  const pc=$('tprev');if(pc){const g=pc.getContext('2d');g.clearRect(0,0,220,300);g.save();g.scale(2,2);drawPerson(g,55,128,myChar(),myLook(),0,false,'',true);g.restore()}}
+function setLook(ds){if(!career)return;const L=myLook();if(ds.shirt)L.shirt=ds.shirt;if(ds.pants)L.pants=ds.pants;
+  if(ds.hat){const h=TOWN.hats.find(x=>x.key===ds.hat);if(!h||myLevel()<h.level)return;L.hat=h.key}
+  const c=clone(career);c.look=L;saveCareer(c);sendPos(true);renderCard()}
+/* ---- hooks into the rest of the page ---- */
+$('townbtn').onclick=showTown;$('tback').onclick=hideTown;$('trules').onclick=()=>{renderRules();document.body.classList.add('rules')};
+let wasSeated=false,townAuto=false;
+const _render=render;
+render=function(){_render();const seated=!!myPlayer();
+  if(town.on){renderTownHead();if(town.card&&town.card.kind!=='tailor')renderCard()}
+  if(seated&&town.on)hideTown();
+  if(wasSeated&&!seated)showTown(); // just left a table: back out onto the street
+  wasSeated=seated;
+  if(!townAuto&&career&&stateSeen&&db){townAuto=true;if(!seated&&!(seats[me]&&!seats[me].leave))showTown()}};
+(async()=>{const d=await claude.use('db');if(!d)return;d.collection('town').onSnapshot(townPeople,()=>{})})();
+}
+</script>
+</body>
+</html>
